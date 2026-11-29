@@ -1,0 +1,26 @@
+apiVersion: agentcore/v1
+id: my-workspace            # slug único → ~/.agentcore/my-workspace/
+name: My Workspace
+engine: "^0.0.1"
+language: es-AR
+
+runtime:
+  claudeConfigDir: ~/.agentcore/my-workspace/claude   # login de Claude propio de este workspace
+  dataDir: ~/.agentcore/my-workspace/data
+  defaultModel: sonnet
+  sensorModel: haiku
+  maxParallelRuns: 1
+  dailyRunBudget: 20
+
+paths:
+  read: []
+  write: []
+
+goals:
+  - Describí acá los objetivos que guían a los agentes.
+
+skills: []        # { name, source: user|path|org|project, path?, cwd? }
+connectors: []    # { id, match, required }
+
+sensors:
+  - { id: daily, kind: cron, schedule: "0 9 * * 1-5", emits: digest.daily }

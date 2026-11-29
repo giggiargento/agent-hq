@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agentcore/v1/presentation",
+  "title": "Presentation (workspace) and CharacterPack",
+  "type": "object",
+  "required": ["apiVersion"],
+  "properties": {
+    "apiVersion": { "const": "agentcore/v1" },
+    "packs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "path"],
+        "properties": { "id": { "type": "string" }, "path": { "type": "string" } }
+      }
+    },
+    "agents": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "pack": { "type": "string" },
+          "displayName": { "type": "string" },
+          "color": { "type": "string" },
+          "personality": {
+            "type": "object",
+            "description": "UI-only. Never injected into agent instructions.",
+            "properties": {
+              "tone": { "type": "string" },
+              "emoji": { "type": "boolean" },
+              "catchphrases": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "CharacterPack": {
+      "type": "object",
+      "required": ["apiVersion", "id", "name", "animations"],
+      "properties": {
+        "apiVersion": { "const": "agentcore/v1" },
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "license": { "type": "string" },
+        "frameSize": {
+          "type": "object",
+          "properties": { "w": { "type": "integer" }, "h": { "type": "integer" } }
+        },
+        "animations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["frames"],
+            "properties": {
+              "frames": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+              "fps": { "type": "number" },
+              "loop": { "type": "boolean" },
+              "then": { "type": "string" }
+            }
+          }
+        },
+        "fallback": { "type": "string" }
+      }
+    }
+  }
+}

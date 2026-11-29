@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agentcore/v1/agent",
+  "title": "AgentSpec",
+  "type": "object",
+  "required": ["apiVersion", "id", "name", "objective", "triggers"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": { "const": "agentcore/v1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}$" },
+    "name": { "type": "string" },
+    "enabled": { "type": "boolean", "default": true },
+    "phase": { "type": "string", "description": "Free label, e.g. mvp, phase-2" },
+    "objective": { "type": "string" },
+    "instructions": { "type": "string" },
+    "instructionsFile": { "type": "string" },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["on", "intent"],
+        "additionalProperties": false,
+        "properties": {
+          "on": { "type": "string", "pattern": "^(sensor|cron|event|decision):.+$" },
+          "when": { "type": "string", "description": "Natural-language or expression filter applied to the trigger payload" },
+          "intent": { "type": "string" },
+          "priority": { "type": "integer", "minimum": 0, "maximum": 100, "default": 50 }
+        }
+      }
+    },
+    "responsibilities": { "type": "array", "items": { "type": "string" } },
+    "limits": { "type": "array", "items": { "type": "string" } },
+    "doneCriteria": { "type": "array", "items": { "type": "string" } },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "when"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "when": { "type": "string" },
+          "constraints": { "type": "string" }
+        }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": { "type": "array", "items": { "type": "string" } },
+        "deny": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "connectors": { "type": "array", "items": { "type": "string" } },
+    "readPaths": { "type": "array", "items": { "type": "string" }, "description": "Ids from workspace paths.read" },
+    "writePaths": { "type": "array", "items": { "type": "string" }, "description": "Ids from workspace paths.write" },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["class"],
+        "additionalProperties": false,
+        "properties": {
+          "class": { "type": "string" },
+          "level": { "enum": ["A0", "A1", "A2", "A3", "A4"] },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "canDelegateTo": { "type": "array", "items": { "type": "string" } },
+    "model": { "type": "string" },
+    "maxTurns": { "type": "integer", "minimum": 1, "maximum": 200 },
+    "dailyRunBudget": { "type": "integer", "minimum": 0 }
+  }
+}

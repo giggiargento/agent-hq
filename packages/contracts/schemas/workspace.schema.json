@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agentcore/v1/workspace",
+  "title": "Workspace",
+  "type": "object",
+  "required": ["apiVersion", "id", "name", "engine", "runtime"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": { "const": "agentcore/v1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}$" },
+    "name": { "type": "string" },
+    "description": { "type": "string" },
+    "engine": { "type": "string", "description": "Semver range of agent-core accepted by this workspace" },
+    "language": { "type": "string", "description": "Default language for agent output, e.g. es-AR" },
+    "runtime": {
+      "type": "object",
+      "required": ["claudeConfigDir", "dataDir"],
+      "additionalProperties": false,
+      "properties": {
+        "claudeConfigDir": { "type": "string" },
+        "dataDir": { "type": "string" },
+        "claudeBin": { "type": "string", "description": "Optional explicit path to the claude executable" },
+        "defaultModel": { "type": "string", "default": "sonnet" },
+        "sensorModel": { "type": "string", "default": "haiku" },
+        "maxParallelRuns": { "type": "integer", "minimum": 1, "maximum": 8, "default": 2 },
+        "dailyRunBudget": { "type": "integer", "minimum": 1 },
+        "maxDelegationDepth": { "type": "integer", "minimum": 0, "maximum": 5, "default": 2 },
+        "activeHours": {
+          "type": "object",
+          "properties": {
+            "timezone": { "type": "string" },
+            "weekdays": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 6 } },
+            "from": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
+            "to": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" }
+          }
+        }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "read": { "type": "array", "items": { "$ref": "#/$defs/pathRef" } },
+        "write": { "type": "array", "items": { "$ref": "#/$defs/pathRef" } }
+      }
+    },
+    "goals": { "type": "array", "items": { "type": "string" } },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "source": { "enum": ["user", "path", "org", "project"] },
+          "path": { "type": "string" },
+          "cwd": { "type": "string", "description": "For project skills: repo the skill must run in" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "connectors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "match"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "match": { "type": "string", "description": "Case-insensitive substring matched against MCP server names" },
+          "required": { "type": "boolean", "default": false },
+          "probeTool": { "type": "string", "description": "Read-only MCP tool used by health checks to confirm real access" },
+          "mode": { "enum": ["read", "propose"], "default": "read" }
+        }
+      }
+    },
+    "sensors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": ["deterministic", "llm", "cron"] },
+          "schedule": { "type": "string", "description": "cron expression or interval like 30m" },
+          "description": { "type": "string" },
+          "emits": { "type": "string", "description": "Event name emitted with the diff" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "pathRef": {
+      "type": "object",
+      "required": ["id", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "path": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    }
+  }
+}

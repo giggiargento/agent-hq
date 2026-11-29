@@ -1,0 +1,15 @@
+apiVersion: agentcore/v1
+id: coordinator
+name: Coordinator
+enabled: true
+model: sonnet
+maxTurns: 20
+objective: Revisar el estado del workspace y preparar un resumen diario con próximas acciones.
+instructions: |
+  Leé las tareas abiertas y las decisiones pendientes. Prepará un resumen breve y accionable.
+triggers:
+  - { on: "sensor:daily", intent: daily_digest }
+doneCriteria:
+  - Resumen guardado y publicado como evento.
+tools:
+  allow: ["Read", "Glob", "Grep", "mcp__agentcore__*"]

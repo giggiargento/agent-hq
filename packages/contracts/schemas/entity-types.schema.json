@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agentcore/v1/entity-types",
+  "title": "EntityTypes — domain records defined by a workspace",
+  "type": "object",
+  "required": ["apiVersion", "types"],
+  "properties": {
+    "apiVersion": { "const": "agentcore/v1" },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "root": { "type": "string", "description": "Folder (relative to workspace) where records are stored as markdown + frontmatter" }
+      }
+    },
+    "types": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["folder", "fields"],
+        "properties": {
+          "description": { "type": "string" },
+          "folder": { "type": "string" },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "type": { "enum": ["string", "text", "number", "date", "enum", "ref", "refs", "url", "boolean"] },
+                "values": { "type": "array", "items": { "type": "string" } },
+                "target": { "type": "string" },
+                "required": { "type": "boolean" },
+                "description": { "type": "string" }
+              }
+            }
+          },
+          "rules": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+*.log
+.env
+.env.*
+# Runtime state never lives in the engine repo
+data/
+.agentcore-local/

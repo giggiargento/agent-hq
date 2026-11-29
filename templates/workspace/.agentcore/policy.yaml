@@ -1,0 +1,17 @@
+apiVersion: agentcore/v1
+defaults:
+  internal: A1
+  external: A2
+never:
+  - git.merge
+  - git.push.*
+  - deploy.*
+graduation:
+  suggestAfterApprovals: 10
+  requireNoEdits: true
+guard:
+  deny:
+    - { tool: "^Bash$", pattern: "git\\s+(push|merge|rebase|reset\\s+--hard)\\b", reason: "Operación git que publica o reescribe historia" }
+  permissionsDeny:
+    - "Bash(git push:*)"
+    - "Bash(git merge:*)"

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agentcore/v1/policy",
+  "title": "Policy",
+  "type": "object",
+  "required": ["apiVersion", "defaults"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": { "const": "agentcore/v1" },
+    "defaults": {
+      "type": "object",
+      "required": ["internal", "external"],
+      "properties": {
+        "internal": { "$ref": "#/$defs/level" },
+        "external": { "$ref": "#/$defs/level" }
+      }
+    },
+    "never": { "type": "array", "items": { "type": "string" }, "description": "Action class globs locked at A4" },
+    "actionClasses": { "type": "object", "additionalProperties": { "$ref": "#/$defs/level" } },
+    "graduation": {
+      "type": "object",
+      "properties": {
+        "suggestAfterApprovals": { "type": "integer", "minimum": 1 },
+        "requireNoEdits": { "type": "boolean" }
+      }
+    },
+    "guard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deny": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["tool", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "tool": { "type": "string", "description": "Regex matched against tool_name" },
+              "pattern": { "type": "string", "description": "Regex matched against the serialized tool_input" },
+              "reason": { "type": "string" }
+            }
+          }
+        },
+        "permissionsDeny": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Claude Code permission deny rules added to every run"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "level": { "enum": ["A0", "A1", "A2", "A3", "A4"] }
+  }
+}

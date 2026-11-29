@@ -1,0 +1,12 @@
+{
+  "name": "@agent-core/runtime-claude-code",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "AgentRuntime adapter that runs Claude Code headless (claude -p) on a subscription login, isolated per workspace.",
+  "exports": {
+    "./find-claude": "./src/find-claude.mjs",
+    "./run": "./src/run.mjs",
+    "./settings": "./src/settings.mjs"
+  }
+}

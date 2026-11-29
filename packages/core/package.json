@@ -1,0 +1,10 @@
+{
+  "name": "@agent-core/core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "agent-core service: workspace loading and validation (Phase 0). Task store, scheduler and policy engine land in Phase 1.",
+  "exports": {
+    "./workspace": "./src/workspace.mjs"
+  }
+}

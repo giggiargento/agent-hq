@@ -1,0 +1,23 @@
+{
+  "name": "agent-core",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Generic, workspace-isolated multi-agent engine running on Claude Code (headless).",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "phase0": "node scripts/phase0-smoke.mjs",
+    "test:guard": "node --test packages/guard/test/guard.test.mjs"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "yaml": "^2.9.1"
+  }
+}

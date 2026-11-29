@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agentcore/v1/runtime",
+  "title": "Runtime objects (Task, Decision, ProposedAction, Run, Event)",
+  "$defs": {
+    "Task": {
+      "type": "object",
+      "required": ["id", "workspaceId", "agentId", "intent", "dedupeKey", "priority", "status", "depth"],
+      "properties": {
+        "id": { "type": "string" },
+        "workspaceId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "intent": { "type": "string" },
+        "dedupeKey": { "type": "string" },
+        "priority": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "dependsOn": { "type": "array", "items": { "type": "string" } },
+        "parentTaskId": { "type": ["string", "null"] },
+        "depth": { "type": "integer", "minimum": 0 },
+        "status": { "enum": ["queued", "running", "blocked", "waiting_human", "done", "failed", "cancelled"] },
+        "trigger": { "type": "string" },
+        "input": {},
+        "output": {},
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ProposedAction": {
+      "type": "object",
+      "required": ["class", "tool", "args", "rationale"],
+      "properties": {
+        "class": { "type": "string" },
+        "tool": { "type": "string" },
+        "args": { "type": "object" },
+        "rationale": { "type": "string" },
+        "reversible": { "type": "boolean" },
+        "undoHint": { "type": "string" }
+      }
+    },
+    "Decision": {
+      "type": "object",
+      "required": ["id", "taskId", "agentId", "kind", "title", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "taskId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "kind": { "enum": ["approval", "choice", "input"] },
+        "title": { "type": "string" },
+        "context": { "type": "string" },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "proposedAction": { "$ref": "#/$defs/ProposedAction" },
+        "status": { "enum": ["open", "approved", "rejected", "edited", "expired"] },
+        "resolution": {},
+        "resolvedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "Run": {
+      "type": "object",
+      "required": ["id", "taskId", "agentId", "startedAt"],
+      "properties": {
+        "id": { "type": "string" },
+        "taskId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "model": { "type": "string" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" },
+        "turns": { "type": "integer" },
+        "inputTokens": { "type": "integer" },
+        "outputTokens": { "type": "integer" },
+        "cacheReadTokens": { "type": "integer" },
+        "costUsdEstimate": { "type": "number" },
+        "permissionDenials": { "type": "array" },
+        "exit": { "enum": ["success", "error", "max_turns", "timeout", "killed"] }
+      }
+    },
+    "Event": {
+      "type": "object",
+      "required": ["type", "ts", "workspaceId"],
+      "properties": {
+        "type": {
+          "enum": [
+            "agent.state", "task.created", "task.updated", "decision.created", "decision.resolved",
+            "run.started", "run.finished", "sensor.diff", "budget.warning", "guard.denied"
+          ]
+        },
+        "ts": { "type": "string", "format": "date-time" },
+        "workspaceId": { "type": "string" },
+        "agentId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "payload": {}
+      }
+    },
+    "AgentState": { "enum": ["idle", "working", "blocked", "waiting_human", "done", "error"] }
+  }
+}
