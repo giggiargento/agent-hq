@@ -1,10 +1,13 @@
 {
   "name": "@agent-core/core",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "agent-core service: workspace loading and validation (Phase 0). Task store, scheduler and policy engine land in Phase 1.",
+  "description": "agent-core service: workspace loading, SQLite store, sensors, triggers, scheduler, runner, autonomy policy, budgets, model routing, knowledge and local API.",
   "exports": {
-    "./workspace": "./src/workspace.mjs"
+    "./workspace": "./src/workspace.mjs",
+    "./core": "./src/core.mjs",
+    "./server": "./src/server.mjs",
+    "./store": "./src/store.mjs"
   }
 }

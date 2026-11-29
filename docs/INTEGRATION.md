@@ -1,58 +1,33 @@
-# Integrar agent-core en un proyecto nuevo
+# Crear un workspace para un equipo de Whalemate
 
-Guía para adoptar el motor **desde el environment del propio proyecto** (por ejemplo, Snoopy Study Buddy), sin acceso cruzado a otros workspaces.
+Guía para que una persona o área de Whalemate configure su propio equipo de agentes sobre agent-core, sin modificar el motor ni acceder a otros workspaces.
 
 ## Reglas de aislamiento
 
-1. El proyecto **no copia** código del motor: lo consume como dependencia versionada.
-2. El proyecto tiene su propio `id` de workspace → su propio `~/.agentcore/<id>/` con credenciales, datos y memoria.
-3. Usa **su propia cuenta de Claude** (`CLAUDE_CONFIG_DIR` propio). Un proyecto personal no debe iniciar sesión con una cuenta corporativa ni viceversa.
-4. No referencia rutas, skills ni conectores de otros workspaces.
+1. El workspace **no copia** código del motor: lo consume como dependencia versionada.
+2. Cada workspace tiene su propio `id` → `~/.agentcore/<id>/` con login de Claude, datos, memoria y logs propios.
+3. Cada workspace declara explícitamente qué rutas puede leer, qué conectores usa y qué acciones puede proponer.
+4. Ningún workspace lee datos, memoria ni conocimiento de otro.
 
 ## Pasos
 
-1. **Instalar el motor** (desde el tag publicado):
-
-   ```powershell
-   npm install --save-dev "git+file:///C:/Users/<usuario>/Documents/agent-core#v0.1.0"
-   ```
-
-   (o el remoto privado de git, cuando exista).
-
-2. **Crear el workspace** en la raíz del proyecto:
-
-   ```
-   .agentcore/
-     workspace.yaml
-     policy.yaml
-     agents/
-     entities.yaml        (opcional)
-     presentation.yaml    (opcional)
-   ```
-
-   Partí de [`templates/workspace`](../templates/workspace) y cambiá `id`, `goals`, `paths`, `connectors` y `agents`.
-
-3. **Iniciar sesión en Claude para este workspace**:
+1. **Crear la carpeta del workspace** (repo propio del equipo) y copiar [`templates/workspace`](../templates/workspace).
+2. **Editar los manifiestos**: `workspace.yaml` (id, objetivos, rutas, skills, conectores, sensores, presupuestos, modelos), `policy.yaml` (autonomía y guardia), `agents/*.yaml` (un archivo por agente) y opcionalmente `entities.yaml` y `presentation.yaml`. Contratos en [CONTRACTS.md](CONTRACTS.md).
+3. **Iniciar sesión en Claude para el workspace** (cuenta Whalemate):
 
    ```powershell
    $env:CLAUDE_CONFIG_DIR = "$HOME\.agentcore\<id>\claude"
    & <ruta-a-claude.exe> auth login
    ```
 
-4. **Validar el entorno** con la prueba de humo:
+4. **Validar el entorno**: `node scripts/phase0-smoke.mjs --workspace <ruta>`.
+5. **Operar**: `node packages/cli/src/acore.mjs --workspace <ruta> serve` (dashboard en `http://127.0.0.1:<puerto>`).
 
-   ```powershell
-   node node_modules/agent-core/scripts/phase0-smoke.mjs --workspace .
-   ```
+## Checklist para un área nueva
 
-5. **Definir agentes**: un archivo por agente en `.agentcore/agents/`, siguiendo [CONTRACTS.md](CONTRACTS.md).
-
-6. **Presentación (opcional)**: asignar personajes en `presentation.yaml` usando packs con el formato de [CHARACTER-PACKS.md](CHARACTER-PACKS.md). Los sprites del propio proyecto se exportan como pack desde su repo; el motor no los modifica.
-
-## Checklist para Snoopy Study Buddy (futuro)
-
-- [ ] Decidir `id` (por ej. `snoopy-study-buddy`) y cuenta de Claude personal.
-- [ ] Inventariar skills, MCP y datos propios del proyecto (desde su environment).
-- [ ] Definir agentes del dominio (estudio, planificación, etc.) en su `.agentcore/agents/`.
-- [ ] Exportar sus personajes como character pack (`snoopy-pack/`) dentro de su propio repo.
-- [ ] Correr la prueba de humo de Fase 0 en ese environment.
+- [ ] Objetivos del equipo y qué trabajo puede avanzar sin intervención humana.
+- [ ] Skills existentes a referenciar (no copiar).
+- [ ] Conectores necesarios y verificación con `probeTool`.
+- [ ] Clases de acción y su nivel (A0–A4); qué nunca se automatiza.
+- [ ] Presupuestos diarios y modelos por agente.
+- [ ] Avatares en `presentation.yaml`.

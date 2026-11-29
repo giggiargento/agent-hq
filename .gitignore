@@ -5,3 +5,6 @@ node_modules/
 # Runtime state never lives in the engine repo
 data/
 .agentcore-local/
+
+# Local tooling
+.claude/

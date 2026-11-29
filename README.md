@@ -1,37 +1,53 @@
 # agent-core
 
-Motor multiagente genérico y reutilizable. Ejecuta agentes de **Claude Code en modo headless** (`claude -p`) usando la suscripción de Claude de cada workspace, sin API keys.
-
-El motor **no conoce ningún dominio**: no hay roles, skills ni flujos de Product Design (ni de ningún otro dominio) en este repo. Todo eso lo define cada *workspace* en su propio repositorio.
+Motor multiagente genérico de **Whalemate Agent HQ**. Ejecuta equipos de agentes de **Claude Code en modo headless** (`claude -p`) con la suscripción Team de Whalemate, sin API keys. Cada persona o área de Whalemate configura su propio equipo como un *workspace*; el motor no conoce ningún dominio.
 
 ```
-Agent Core (este repo)  ──►  Workspaces (.agentcore/ en cada proyecto)  ──►  Presentation (UI + personajes)
+Agent Core (este repo)  ──►  Workspaces (.agentcore/ en el repo de cada equipo)  ──►  Presentation (dashboard, oficina isométrica)
 ```
 
-| Documento | Para qué |
-|---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Capas, componentes, flujo de una tarea, decisiones técnicas |
-| [docs/CONTRACTS.md](docs/CONTRACTS.md) | Contratos versionados: manifiestos, tareas, decisiones, eventos, herramientas MCP del core |
-| [docs/INTEGRATION.md](docs/INTEGRATION.md) | Cómo un proyecto nuevo adopta el motor desde su propio environment |
-| [docs/CHARACTER-PACKS.md](docs/CHARACTER-PACKS.md) | Formato de packs de personajes para la capa de presentación |
-| [docs/PHASE-0.md](docs/PHASE-0.md) | Checklist de validación de entorno (auth, conectores, skills, guardas) |
-
-## Estado
-
-**Fase 0 — validación de entorno.** Incluye:
-
-- `packages/contracts` — JSON Schemas de los contratos `agentcore/v1`.
-- `packages/runtime-claude-code` — localiza el binario de Claude Code y ejecuta corridas headless aisladas por workspace.
-- `packages/guard` — hook `PreToolUse` genérico que aplica la política del workspace (deny rules, kill switch, registro de auditoría).
-- `scripts/phase0-smoke.mjs` — prueba de humo contra un workspace real.
+## Uso
 
 ```powershell
-node scripts/phase0-smoke.mjs --workspace E:\ruta\al\workspace
+node packages/cli/src/acore.mjs --workspace <ruta> status
+node packages/cli/src/acore.mjs --workspace <ruta> serve          # dashboard en http://127.0.0.1:4317
+node packages/cli/src/acore.mjs --workspace <ruta> tick           # un ciclo manual: sensores → disparadores → cola
+node packages/cli/src/acore.mjs --workspace <ruta> task <agente> <intent> --run
+node packages/cli/src/acore.mjs --workspace <ruta> decisions
+node packages/cli/src/acore.mjs --workspace <ruta> stop           # kill switch
 ```
+
+Pruebas sin consumo de tokens: `npm test`. Validación de entorno: `npm run phase0 -- --workspace <ruta>`.
+
+## Paquetes
+
+| Paquete | Rol |
+|---|---|
+| `contracts` | JSON Schemas `agentcore/v1` (workspace, agente, política, entidades, objetos de ejecución, presentación) |
+| `core` | Store SQLite, disparadores, sensores, planificador, ejecutor, políticas A0–A4, presupuestos, router de modelos, conocimiento con trazabilidad, API HTTP + SSE |
+| `mcp` | Servidor MCP `agentcore` (stdio): única vía de escritura, delegación, propuestas y decisiones para los agentes |
+| `runtime-claude-code` | Adaptador de Claude Code headless (suscripción, `CLAUDE_CONFIG_DIR` por workspace) |
+| `guard` | Hook `PreToolUse` fail-closed: reglas de la política, kill switch, auditoría |
+| `cli` | `acore` |
+| `dashboard` | Dashboard operativo provisional (sin dependencias) |
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [VISION.md](docs/VISION.md) | Identidad, alcance y principios de Agent HQ |
+| [ROADMAP.md](docs/ROADMAP.md) | Fases y decisiones vigentes |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Capas, componentes, flujo de una tarea |
+| [CONTRACTS.md](docs/CONTRACTS.md) | Contratos versionados y herramientas MCP del core |
+| [COSTS.md](docs/COSTS.md) | Control de consumo y costos |
+| [PRESENTATION.md](docs/PRESENTATION.md) | Oficina submarina isométrica, Pixel Art DS, dashboard y contrato de integración |
+| [CHARACTER-PACKS.md](docs/CHARACTER-PACKS.md) | Avatares (ballenitas) independientes del rol |
+| [INTEGRATION.md](docs/INTEGRATION.md) | Cómo un equipo de Whalemate crea su workspace |
+| [PHASE-0.md](docs/PHASE-0.md) · [PHASE-1.md](docs/PHASE-1.md) | Validación y resultados por fase |
 
 ## Principios
 
-1. **Aislamiento por instancia**: un proceso del core por workspace, con su propio `CLAUDE_CONFIG_DIR` (credenciales, conectores), carpeta de datos, memoria y política.
-2. **Los agentes no escriben en sistemas externos**: proponen acciones (`propose_action`); el core las aplica según la política de autonomía.
-3. **Disparadores por cambios reales**: sensores con snapshot/diff; un agente solo se despierta si hay algo nuevo.
-4. **Contratos versionados** (`apiVersion: agentcore/v1`), semver, soporte N y N-1.
+1. **Aislamiento por instancia**: un core por workspace, con su propio login de Claude, datos, memoria y política.
+2. **Los agentes no escriben en sistemas externos**: proponen acciones; el core decide según la autonomía (A0–A4).
+3. **Idle sin tokens**: sin cambios reales no se lanza ningún proceso de Claude.
+4. **Contratos versionados** (`agentcore/v1`), semver.

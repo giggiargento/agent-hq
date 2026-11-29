@@ -13,9 +13,11 @@ import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
 
-export function evaluate({ toolName, toolInput, policy, killSwitch }) {
+export function evaluate({ toolName, toolInput, policy, killSwitch, applyTool }) {
   if (killSwitch) return { decision: 'deny', reason: 'agent-core kill switch (STOP) is active' };
   if (!policy) return { decision: 'deny', reason: 'agent-core guard: workspace policy unavailable (fail-closed)' };
+  // Applier runs carry the exact approved tool; only that tool (plus ToolSearch to load it) is let through the policy rules.
+  if (applyTool) return toolName === applyTool || toolName === 'ToolSearch' ? { decision: 'allow' } : { decision: 'deny', reason: `applier may only call ${applyTool}` };
   const serialized = JSON.stringify(toolInput ?? {});
   for (const rule of policy.guard?.deny || []) {
     let toolRe, patRe;
@@ -62,7 +64,7 @@ async function main() {
   const dataDir = process.env.AGENTCORE_DATA_DIR;
   const killSwitch = !!dataDir && existsSync(join(dataDir, 'STOP'));
   const policy = loadPolicy(root);
-  const { decision, reason } = evaluate({ toolName: input.tool_name || '', toolInput: input.tool_input, policy, killSwitch });
+  const { decision, reason } = evaluate({ toolName: input.tool_name || '', toolInput: input.tool_input, policy, killSwitch, applyTool: process.env.AGENTCORE_APPLY_TOOL || null });
 
   audit(dataDir, {
     ts: new Date().toISOString(),

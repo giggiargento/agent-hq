@@ -1,8 +1,10 @@
 {
   "name": "@agent-core/guard",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Generic Claude Code PreToolUse hook: applies the workspace policy (deny rules, kill switch) and writes an audit log.",
-  "bin": { "agentcore-guard": "./src/pre-tool-use.mjs" }
+  "bin": {
+    "agentcore-guard": "./src/pre-tool-use.mjs"
+  }
 }

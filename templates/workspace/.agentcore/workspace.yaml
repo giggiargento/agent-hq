@@ -1,7 +1,7 @@
 apiVersion: agentcore/v1
 id: my-workspace            # slug único → ~/.agentcore/my-workspace/
 name: My Workspace
-engine: "^0.0.1"
+engine: "^0.1.0"
 language: es-AR
 
 runtime:

@@ -1,6 +1,6 @@
 {
   "name": "agent-core",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "Generic, workspace-isolated multi-agent engine running on Claude Code (headless).",
   "type": "module",
@@ -12,7 +12,9 @@
   },
   "scripts": {
     "phase0": "node scripts/phase0-smoke.mjs",
-    "test:guard": "node --test packages/guard/test/guard.test.mjs"
+    "test:guard": "node --test packages/guard/test/guard.test.mjs",
+    "test": "node --test packages/core/test/core.test.mjs packages/guard/test/guard.test.mjs packages/guard/test/policy-whalemate.test.mjs",
+    "acore": "node packages/cli/src/acore.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

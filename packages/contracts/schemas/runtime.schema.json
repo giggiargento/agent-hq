@@ -16,7 +16,7 @@
         "dependsOn": { "type": "array", "items": { "type": "string" } },
         "parentTaskId": { "type": ["string", "null"] },
         "depth": { "type": "integer", "minimum": 0 },
-        "status": { "enum": ["queued", "running", "blocked", "waiting_human", "done", "failed", "cancelled"] },
+        "status": { "enum": ["queued", "running", "blocked", "waiting_human", "paused_budget", "done", "failed", "cancelled"] },
         "trigger": { "type": "string" },
         "input": {},
         "output": {},
@@ -80,7 +80,7 @@
         "type": {
           "enum": [
             "agent.state", "task.created", "task.updated", "decision.created", "decision.resolved",
-            "run.started", "run.finished", "sensor.diff", "budget.warning", "guard.denied"
+            "run.started", "run.finished", "sensor.diff", "sensor.checked", "budget.warning", "budget.exceeded", "guard.denied", "system.paused", "system.resumed", "config.changed", "entity.recorded", "event.emitted"
           ]
         },
         "ts": { "type": "string", "format": "date-time" },
@@ -90,6 +90,6 @@
         "payload": {}
       }
     },
-    "AgentState": { "enum": ["idle", "working", "blocked", "waiting_human", "done", "error"] }
+    "AgentState": { "enum": ["idle", "working", "thinking", "collaborating", "waiting", "needs_approval", "completed", "error"] }
   }
 }

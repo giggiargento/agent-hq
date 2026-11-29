@@ -1,11 +1,13 @@
 {
   "name": "@agent-core/contracts",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "JSON Schemas for agentcore/v1 contracts (workspace, agent, policy, runtime objects, presentation).",
   "exports": {
     "./schemas/*": "./schemas/*"
   },
-  "files": ["schemas"]
+  "files": [
+    "schemas"
+  ]
 }

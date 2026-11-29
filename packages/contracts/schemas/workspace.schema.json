@@ -25,6 +25,11 @@
         "maxParallelRuns": { "type": "integer", "minimum": 1, "maximum": 8, "default": 2 },
         "dailyRunBudget": { "type": "integer", "minimum": 1 },
         "maxDelegationDepth": { "type": "integer", "minimum": 0, "maximum": 5, "default": 2 },
+        "mode": { "enum": ["controlled", "continuous"], "default": "controlled", "description": "controlled: only manual cycles/runs; continuous: scheduler runs sensors and queue on its own" },
+        "applyEnabled": { "type": "boolean", "default": false, "description": "Whether approved external actions are executed by the Applier" },
+        "dedupeCooldownMinutes": { "type": "integer", "minimum": 0, "default": 60 },
+        "maxTasksPerRun": { "type": "integer", "minimum": 0, "default": 5 },
+        "port": { "type": "integer", "default": 4317 },
         "activeHours": {
           "type": "object",
           "properties": {
@@ -45,6 +50,31 @@
       }
     },
     "goals": { "type": "array", "items": { "type": "string" } },
+    "models": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": { "type": "string" },
+        "byIntent": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Keys: '<intent>' or '<agentId>.<intent>'" },
+        "escalation": {
+          "type": "object",
+          "properties": {
+            "allowed": { "type": "array", "items": { "type": "string" } },
+            "maxPerDay": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "forbidden": { "type": "array", "items": { "type": "string" }, "description": "Never used without explicit authorization (e.g. fable)" }
+      }
+    },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dailyRuns": { "type": "integer", "minimum": 0 },
+        "dailyCostUsd": { "type": "number", "minimum": 0, "description": "List-price estimate (subscription is not billed per token); quota proxy" },
+        "pauseOnSubscriptionLimitMinutes": { "type": "integer", "minimum": 1, "default": 60 }
+      }
+    },
     "skills": {
       "type": "array",
       "items": {
@@ -85,7 +115,17 @@
           "kind": { "enum": ["deterministic", "llm", "cron"] },
           "schedule": { "type": "string", "description": "cron expression or interval like 30m" },
           "description": { "type": "string" },
-          "emits": { "type": "string", "description": "Event name emitted with the diff" }
+          "emits": { "type": "string", "description": "Event name emitted with the diff" },
+          "enabled": { "type": "boolean", "default": true },
+          "baseline": { "type": "boolean", "description": "First run only stores a snapshot (default: true for command/http, false for llm)" },
+          "type": { "enum": ["command", "http", "llm", "cron"], "description": "Implementation (deterministic: command|http)" },
+          "command": { "type": "string", "description": "command: shell command whose stdout lines are the items" },
+          "cwd": { "type": "string", "description": "command: path id from paths.read" },
+          "url": { "type": "string", "description": "http: URL whose JSON/text is hashed" },
+          "itemsPath": { "type": "string", "description": "http: dot path to an object/array of items in the JSON" },
+          "prompt": { "type": "string", "description": "llm: what to list; must return items with stable ids" },
+          "tools": { "type": "array", "items": { "type": "string" }, "description": "llm: read-only tools allowed" },
+          "model": { "type": "string" }
         }
       }
     }

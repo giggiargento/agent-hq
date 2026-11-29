@@ -1,11 +1,28 @@
-# Character packs
+# Avatares y character packs
 
-Un *character pack* es una carpeta autocontenida con sprites y animaciones que cualquier UI puede cargar. No depende de ningún agente ni rol.
+La apariencia de un agente es **independiente de su rol**: se define en la capa de presentación (`presentation.yaml` del workspace) y nunca en el AgentSpec. Cambiar un avatar no altera el comportamiento del agente.
 
-```
-<pack-id>/
-  pack.json
-  sprites/…png
+## Ballenitas personalizables (oficina submarina)
+
+Un avatar se compone de capas sobre una base común:
+
+```yaml
+# presentation.yaml
+apiVersion: agentcore/v1
+packs:
+  - id: whale-base
+    path: ./presentation/packs/whale-base
+agents:
+  orchestrator:
+    displayName: Orquestador
+    avatar:
+      pack: whale-base
+      body: blue          # variante de color del cuerpo
+      accessories: [goggles, headset]
+      hat: none
+      desk: ops-center    # escritorio asignado en la escena
+    personality:          # solo textos de la UI, nunca instrucciones del agente
+      tone: breve y cálido
 ```
 
 ## `pack.json`
@@ -13,42 +30,37 @@ Un *character pack* es una carpeta autocontenida con sprites y animaciones que c
 ```json
 {
   "apiVersion": "agentcore/v1",
-  "id": "ghost-basic",
-  "name": "Ghost (básico)",
-  "license": "Uso personal",
-  "frameSize": { "w": 128, "h": 128 },
+  "id": "whale-base",
+  "name": "Ballenita base",
+  "license": "Propiedad de Whalemate",
+  "projection": "isometric-2:1",
+  "frameSize": { "w": 32, "h": 32 },
+  "scale": [2, 3],
+  "variants": { "body": ["blue", "teal", "lilac", "navy"] },
+  "layers": ["body", "accessories", "hat"],
+  "accessories": {
+    "goggles": { "sheet": "sprites/acc-goggles.png" },
+    "headset": { "sheet": "sprites/acc-headset.png" },
+    "glasses": { "sheet": "sprites/acc-glasses.png" },
+    "cap": { "sheet": "sprites/acc-cap.png" }
+  },
   "animations": {
-    "idle":          { "frames": ["sprites/idle1.png", "sprites/idle2.png"], "fps": 4, "loop": true },
-    "working":       { "frames": ["sprites/work1.png", "sprites/work2.png"], "fps": 8, "loop": true },
-    "blocked":       { "frames": ["sprites/blocked.png"], "fps": 1, "loop": true },
-    "waiting_human": { "frames": ["sprites/wave1.png", "sprites/wave2.png"], "fps": 3, "loop": true },
-    "done":          { "frames": ["sprites/happy1.png"], "fps": 6, "loop": false, "then": "idle" },
-    "error":         { "frames": ["sprites/sad.png"], "fps": 1, "loop": true }
+    "idle":           { "row": 0, "frames": 4, "fps": 4, "loop": true },
+    "working":        { "row": 1, "frames": 6, "fps": 8, "loop": true },
+    "thinking":       { "row": 2, "frames": 4, "fps": 4, "loop": true },
+    "collaborating":  { "row": 3, "frames": 6, "fps": 6, "loop": true },
+    "waiting":        { "row": 4, "frames": 2, "fps": 2, "loop": true },
+    "needs_approval": { "row": 5, "frames": 4, "fps": 4, "loop": true },
+    "completed":      { "row": 6, "frames": 6, "fps": 8, "loop": false, "then": "idle" },
+    "error":          { "row": 7, "frames": 2, "fps": 2, "loop": true },
+    "walk":           { "row": 8, "frames": 6, "fps": 8, "loop": true, "directions": ["ne", "nw", "se", "sw"] }
   },
   "fallback": "idle"
 }
 ```
 
-Las claves de `animations` son los estados estándar de agente. Un pack puede definir animaciones extra (`dance`, `sleep`), que la UI usa libremente.
+Las claves de `animations` incluyen los 8 estados estándar del motor; un pack puede sumar animaciones extra (`walk`, `coffee`, `read`) que la escena usa libremente.
 
-## Asignación en el workspace (`presentation.yaml`)
-
-```yaml
-apiVersion: agentcore/v1
-packs:
-  - id: ghost-basic
-    path: ./presentation/packs/ghost-basic
-agents:
-  orchestrator:
-    pack: ghost-basic
-    displayName: "Orquestador"
-    personality:
-      tone: "breve y cálido"
-      emoji: false
-```
-
-`personality` solo afecta los textos que la UI muestra; nunca se agrega a las instrucciones del agente.
-
-## Licencias
-
-Los sprites de personajes de terceros (por ejemplo, personajes con derechos de autor) son aptos solo para uso personal. No se publican en repos públicos ni se distribuyen con el motor.
+## Reglas
+- Todos los packs siguen el Pixel Art Design System ([PRESENTATION.md](PRESENTATION.md)): misma perspectiva, escala y paleta.
+- Los packs son assets de Whalemate; no se usan personajes de terceros con derechos de autor.

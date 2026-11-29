@@ -89,7 +89,7 @@ Los sensores guardan un snapshot y solo emiten eventos con el **diff**. Sin diff
 
 ## 4. Presentación
 
-La UI se suscribe a `GET /events` (SSE) y lee `presentation.yaml` del workspace. Cada agente expone un estado estándar (`idle · working · blocked · waiting_human · done · error`); el pack de personajes mapea estados a animaciones. La personalidad de un personaje afecta **solo** los textos de la UI, nunca las instrucciones del agente.
+La UI se suscribe a `GET /events` (SSE) y lee `presentation.yaml` del workspace. Cada agente expone uno de 8 estados estándar (`idle · working · thinking · collaborating · waiting · needs_approval · completed · error`); el pack de personajes mapea estados a animaciones. La personalidad de un personaje afecta **solo** los textos de la UI, nunca las instrucciones del agente.
 
 ## 5. Distribución y versionado
 

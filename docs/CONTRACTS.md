@@ -70,7 +70,7 @@ guard:
 
 Tipos de evento estándar: `agent.state`, `task.created`, `task.updated`, `decision.created`, `decision.resolved`, `run.started`, `run.finished`, `sensor.diff`, `budget.warning`, `guard.denied`.
 
-Estados de agente (para la UI): `idle · working · blocked · waiting_human · done · error`.
+Estados de agente (para la UI): `idle · working · thinking · collaborating · waiting · needs_approval · completed · error`.
 
 ## 3. Herramientas MCP del core (servidor `agentcore`)
 

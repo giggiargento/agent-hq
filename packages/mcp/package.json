@@ -1,0 +1,8 @@
+{
+  "name": "@agent-core/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "agentcore MCP server (stdio): the only channel agents use to write, delegate, propose actions and ask for decisions.",
+  "bin": { "agentcore-mcp": "./src/server.mjs" }
+}
