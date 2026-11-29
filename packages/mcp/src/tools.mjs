@@ -14,7 +14,8 @@ export function makeContext(env = process.env) {
     ws, store, agent,
     taskId: env.AGENTCORE_TASK_ID,
     runId: env.AGENTCORE_RUN_ID,
-    knowledge: new Knowledge({ root: ws.root, entities: ws.entities }),
+    knowledge: new Knowledge({ root: ws.root, entities: ws.entities, base: env.AGENTCORE_KNOWLEDGE_ROOT || undefined }),
+    sandbox: env.AGENTCORE_SANDBOX === '1',
   };
 }
 

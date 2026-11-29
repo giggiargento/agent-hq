@@ -7,8 +7,8 @@ import YAML from 'yaml';
 const slug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'item';
 
 export class Knowledge {
-  constructor({ root, entities }) {
-    this.base = resolve(root, entities?.storage?.root || 'knowledge');
+  constructor({ root, entities, base }) {
+    this.base = base ? resolve(base) : resolve(root, entities?.storage?.root || 'knowledge');
     this.types = entities?.types || {};
   }
 

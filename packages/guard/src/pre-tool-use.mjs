@@ -13,8 +13,10 @@ import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
 
-export function evaluate({ toolName, toolInput, policy, killSwitch, applyTool }) {
+export function evaluate({ toolName, toolInput, policy, killSwitch, applyTool, sandbox }) {
   if (killSwitch) return { decision: 'deny', reason: 'agent-core kill switch (STOP) is active' };
+  // Sandbox: isolated from every corporate system; only the agentcore MCP (sandbox store) is reachable.
+  if (sandbox) return /^mcp__agentcore__/.test(toolName) || toolName === 'ToolSearch' ? { decision: 'allow' } : { decision: 'deny', reason: 'sandbox: solo herramientas de agent-core sobre datos de prueba' };
   if (!policy) return { decision: 'deny', reason: 'agent-core guard: workspace policy unavailable (fail-closed)' };
   // Applier runs carry the exact approved tool; only that tool (plus ToolSearch to load it) is let through the policy rules.
   if (applyTool) return toolName === applyTool || toolName === 'ToolSearch' ? { decision: 'allow' } : { decision: 'deny', reason: `applier may only call ${applyTool}` };
@@ -64,7 +66,7 @@ async function main() {
   const dataDir = process.env.AGENTCORE_DATA_DIR;
   const killSwitch = !!dataDir && existsSync(join(dataDir, 'STOP'));
   const policy = loadPolicy(root);
-  const { decision, reason } = evaluate({ toolName: input.tool_name || '', toolInput: input.tool_input, policy, killSwitch, applyTool: process.env.AGENTCORE_APPLY_TOOL || null });
+  const { decision, reason } = evaluate({ toolName: input.tool_name || '', toolInput: input.tool_input, policy, killSwitch, applyTool: process.env.AGENTCORE_APPLY_TOOL || null, sandbox: process.env.AGENTCORE_SANDBOX === '1' });
 
   audit(dataDir, {
     ts: new Date().toISOString(),

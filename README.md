@@ -43,7 +43,8 @@ Pruebas sin consumo de tokens: `npm test`. Validación de entorno: `npm run phas
 | [PRESENTATION.md](docs/PRESENTATION.md) | Oficina submarina isométrica, Pixel Art DS, dashboard y contrato de integración |
 | [CHARACTER-PACKS.md](docs/CHARACTER-PACKS.md) | Avatares (ballenitas) independientes del rol |
 | [INTEGRATION.md](docs/INTEGRATION.md) | Cómo un equipo de Whalemate crea su workspace |
-| [PHASE-0.md](docs/PHASE-0.md) · [PHASE-1.md](docs/PHASE-1.md) | Validación y resultados por fase |
+| [PHASE-0.md](docs/PHASE-0.md) · [PHASE-1.md](docs/PHASE-1.md) · [PHASE-2-PROPOSAL.md](docs/PHASE-2-PROPOSAL.md) | Validación, resultados y propuestas por fase |
+| [PIXEL-ART-SPEC.md](docs/PIXEL-ART-SPEC.md) · [PIXEL-UI-KIT.md](docs/PIXEL-UI-KIT.md) | Pixel Art Design System (escena y UI) e inventario de assets |
 
 ## Principios
 

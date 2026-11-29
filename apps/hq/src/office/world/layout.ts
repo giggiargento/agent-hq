@@ -1,0 +1,285 @@
+// Data-driven office layout: modular rooms (prefab-like) assembled on an 18x14 isometric grid.
+// Grid axes: gx grows toward screen bottom-right (SE), gy toward screen bottom-left (SW).
+// The back walls run along gy = 0 (right wall) and gx = 0 (left wall); the front edges have a railing.
+// To add a room: append a Room with its floor patches, props and interaction spots. Nothing else changes.
+
+export type Facing = 'se' | 'sw' | 'ne' | 'nw';
+export type FloorKind = 'tile' | 'carpet-purple' | 'carpet-teal' | 'wood' | 'grate';
+export type OpenTarget = 'inbox' | 'knowledge' | 'activity' | 'tasks' | 'usage';
+
+export interface FloorPatch { kind: FloorKind; x0: number; y0: number; x1: number; y1: number } // [x0,x1) x [y0,y1)
+
+export interface PropPlacement {
+  sprite: string;          // frame in the `props` atlas
+  gx: number; gy: number;  // footprint top cell
+  fw?: number; fd?: number; // footprint (cells along gx / gy), default 1x1
+  blocks?: boolean;        // blocks walking (default true)
+  z?: number;              // lift in px (e.g. objects on a desk / counter)
+  depthBias?: number;      // extra y-sort bias
+  interact?: OpenTarget | 'coffee';
+  id?: string;
+  anim?: { frames: string[]; fps: number };
+}
+
+export type SpotKind = 'desk_slot' | 'meeting_seat' | 'rest_spot' | 'coffee_spot' | 'library_spot' | 'approval_spot';
+
+export interface Spot {
+  id: string;
+  kind: SpotKind;
+  gx: number; gy: number;
+  face: Facing;
+  lift: number;            // px the whale is raised when using the spot (chair, stool, beanbag)
+  chair?: string;          // id of the chair prop whose backrest must be drawn in front of the whale
+  desk?: string;           // desk id (monitor that reflects the agent's activity)
+  ops?: boolean;           // reserved for the orchestrator
+  expansion?: boolean;     // only enabled when regular slots are exhausted
+}
+
+export interface Room { id: string; floor: FloorPatch[]; props: PropPlacement[]; spots: Spot[] }
+
+export interface WallFeature {
+  side: 'right' | 'left';  // right = along gx at gy=0, left = along gy at gx=0
+  from: number; to: number; // tile coordinates along the wall
+  kind: 'window' | 'porthole' | 'screen-agent-pod' | 'screen-mission-log' | 'sign-hq' | 'sign-coffee';
+}
+
+export interface Lamp { gx: number; gy: number; z: number }
+export interface OutsideDecor { sprite: string; gx: number; gy: number; layer: 'back' | 'front' }
+
+export interface OfficeLayout {
+  cols: number; rows: number; wallHeight: number;
+  rooms: Room[]; walls: WallFeature[]; lamps: Lamp[]; outside: OutsideDecor[];
+  expansionZone: { x0: number; y0: number; x1: number; y1: number };
+  hangingSigns: { sprite: string; gx: number; gy: number; z: number; id: string }[];
+}
+
+/** A desk pod: desk (2x1) + monitor + chair + slot, seat in front (SW side) facing NE. */
+function deskPod(id: string, gx: number, gy: number, decor: string[], expansion = false): { props: PropPlacement[]; spot: Spot } {
+  const props: PropPlacement[] = [
+    { id, sprite: 'desk-basic', gx, gy, fw: 2, fd: 1 },
+    { id: `${id}-monitor`, sprite: 'monitor-off', gx, gy, z: 0, blocks: false, depthBias: 1 },
+    { id: `${id}-chair`, sprite: 'chair-office', gx, gy: gy + 1, blocks: false, depthBias: -3 },
+  ];
+  decor.forEach((d, i) => props.push({ sprite: d, gx: gx + 1, gy, blocks: false, depthBias: 2 + i, z: 0 }));
+  return {
+    props,
+    spot: { id: `slot-${id}`, kind: 'desk_slot', gx, gy: gy + 1, face: 'ne', lift: 5, chair: `${id}-chair`, desk: id, expansion },
+  };
+}
+
+const pods = [
+  deskPod('desk-1', 6, 5, ['deco-lamp', 'deco-books']),
+  deskPod('desk-2', 9, 5, ['deco-plant']),
+  deskPod('desk-3', 12, 5, ['deco-books', 'deco-mug']),
+  deskPod('desk-4', 15, 5, ['deco-lamp']),
+  deskPod('desk-5', 6, 8, ['deco-plant', 'deco-mug']),
+  deskPod('desk-6', 9, 8, ['deco-lamp', 'deco-books']),
+  deskPod('desk-7', 12, 8, ['deco-plant']),
+];
+const expansionPod = deskPod('desk-8', 15, 8, ['deco-plant'], true);
+
+export const OFFICE: OfficeLayout = {
+  cols: 18, rows: 14, wallHeight: 96,
+  expansionZone: { x0: 15, y0: 8, x1: 17, y1: 10 },
+  rooms: [
+    {
+      id: 'coffee',
+      floor: [{ kind: 'wood', x0: 0, y0: 0, x1: 4, y1: 5 }],
+      props: [
+        { sprite: 'coffee-shelf', gx: 0, gy: 1, fd: 3 },
+        { sprite: 'coffee-bar', gx: 2, gy: 1, fd: 3 },
+        { id: 'coffee-machine', sprite: 'coffee-machine', gx: 2, gy: 1, z: 20, blocks: false, depthBias: 2, interact: 'coffee' },
+        { sprite: 'deco-mug', gx: 2, gy: 3, z: 20, blocks: false, depthBias: 2 },
+        { sprite: 'stool', gx: 3, gy: 1, blocks: false, depthBias: -3 },
+        { sprite: 'stool', gx: 3, gy: 2, blocks: false, depthBias: -3 },
+        { sprite: 'stool', gx: 3, gy: 3, blocks: false, depthBias: -3 },
+        { sprite: 'plant-coral-02', gx: 0, gy: 0 },
+        { sprite: 'pot-plant-01', gx: 0, gy: 4 },
+      ],
+      spots: [
+        { id: 'coffee-1', kind: 'coffee_spot', gx: 3, gy: 1, face: 'se', lift: 6 },
+        { id: 'coffee-2', kind: 'coffee_spot', gx: 3, gy: 2, face: 'se', lift: 6 },
+        { id: 'coffee-3', kind: 'coffee_spot', gx: 3, gy: 3, face: 'se', lift: 6 },
+      ],
+    },
+    {
+      id: 'ops-center',
+      floor: [{ kind: 'grate', x0: 4, y0: 0, x1: 9, y1: 4 }],
+      props: [
+        { sprite: 'ops-center-console', gx: 5, gy: 1, fw: 3, fd: 2 },
+        { id: 'ops-chair', sprite: 'chair-office', gx: 6, gy: 3, blocks: false, depthBias: -3 },
+        { sprite: 'pot-plant-02', gx: 4, gy: 0 },
+        { sprite: 'plant-seaweed-02', gx: 8, gy: 0, anim: { frames: ['plant-seaweed-02/0', 'plant-seaweed-02/1', 'plant-seaweed-02/2', 'plant-seaweed-02/3'], fps: 3 } },
+      ],
+      spots: [{ id: 'slot-ops', kind: 'desk_slot', gx: 6, gy: 3, face: 'ne', lift: 5, chair: 'ops-chair', ops: true }],
+    },
+    {
+      id: 'window-garden',
+      floor: [],
+      props: [
+        { sprite: 'plant-seaweed-01', gx: 9, gy: 0, anim: { frames: ['plant-seaweed-01/0', 'plant-seaweed-01/1', 'plant-seaweed-01/2', 'plant-seaweed-01/3'], fps: 3 } },
+        { sprite: 'aquarium', gx: 11, gy: 0 },
+        { sprite: 'plant-coral-01', gx: 12, gy: 0 },
+        { sprite: 'pot-plant-02', gx: 14, gy: 0 },
+        { sprite: 'plant-coral-03', gx: 15, gy: 0 },
+        { sprite: 'plant-seaweed-03', gx: 17, gy: 0, anim: { frames: ['plant-seaweed-03/0', 'plant-seaweed-03/1', 'plant-seaweed-03/2', 'plant-seaweed-03/3'], fps: 3 } },
+        { sprite: 'plant-coral-04', gx: 17, gy: 1 },
+        { sprite: 'pot-plant-01', gx: 17, gy: 4 },
+      ],
+      spots: [],
+    },
+    {
+      id: 'desks',
+      floor: [],
+      props: [...pods.flatMap((p) => p.props)],
+      spots: pods.map((p) => p.spot),
+    },
+    {
+      id: 'expansion',
+      floor: [],
+      props: expansionPod.props,
+      spots: [expansionPod.spot],
+    },
+    {
+      id: 'library',
+      floor: [{ kind: 'wood', x0: 0, y0: 5, x1: 4, y1: 11 }],
+      props: [
+        { sprite: 'plant-seaweed-01', gx: 0, gy: 5, anim: { frames: ['plant-seaweed-01/1', 'plant-seaweed-01/2', 'plant-seaweed-01/3', 'plant-seaweed-01/0'], fps: 3 } },
+        { sprite: 'plant-coral-03', gx: 0, gy: 7 },
+        { id: 'bookshelf-1', sprite: 'bookshelf-01', gx: 0, gy: 8, fd: 2, interact: 'knowledge' },
+        { id: 'bookshelf-2', sprite: 'bookshelf-02', gx: 0, gy: 10, fd: 2, interact: 'knowledge' },
+        { sprite: 'reading-armchair', gx: 2, gy: 7, blocks: false, depthBias: -3 },
+        { sprite: 'pot-plant-01', gx: 3, gy: 6 },
+      ],
+      spots: [
+        { id: 'library-1', kind: 'library_spot', gx: 1, gy: 8, face: 'nw', lift: 0 },
+        { id: 'library-2', kind: 'library_spot', gx: 1, gy: 10, face: 'nw', lift: 0 },
+      ],
+    },
+    {
+      id: 'lounge',
+      floor: [{ kind: 'carpet-purple', x0: 0, y0: 11, x1: 6, y1: 14 }],
+      props: [
+        { sprite: 'beanbag-purple', gx: 1, gy: 12, blocks: false, depthBias: -3 },
+        { sprite: 'beanbag-teal', gx: 3, gy: 13, blocks: false, depthBias: -3 },
+        { sprite: 'beanbag-pink', gx: 4, gy: 11, blocks: false, depthBias: -3 },
+        { sprite: 'shell', gx: 0, gy: 13 },
+        { sprite: 'plant-coral-01', gx: 5, gy: 11 },
+      ],
+      spots: [
+        { id: 'rest-1', kind: 'rest_spot', gx: 1, gy: 12, face: 'se', lift: 5 },
+        { id: 'rest-2', kind: 'rest_spot', gx: 3, gy: 13, face: 'se', lift: 5 },
+        { id: 'rest-3', kind: 'rest_spot', gx: 4, gy: 11, face: 'se', lift: 5 },
+        { id: 'rest-4', kind: 'rest_spot', gx: 2, gy: 7, face: 'se', lift: 6 },
+        { id: 'rest-5', kind: 'rest_spot', gx: 2, gy: 12, face: 'se', lift: 0 },
+        { id: 'rest-6', kind: 'rest_spot', gx: 5, gy: 13, face: 'sw', lift: 0 },
+      ],
+    },
+    {
+      id: 'approvals',
+      floor: [],
+      props: [{ id: 'approval-box', sprite: 'approval-box-empty', gx: 9, gy: 11, interact: 'inbox' }],
+      spots: [
+        { id: 'approval-1', kind: 'approval_spot', gx: 8, gy: 12, face: 'se', lift: 0 },
+        { id: 'approval-2', kind: 'approval_spot', gx: 10, gy: 11, face: 'sw', lift: 0 },
+        { id: 'approval-3', kind: 'approval_spot', gx: 9, gy: 12, face: 'se', lift: 0 },
+        { id: 'approval-4', kind: 'approval_spot', gx: 10, gy: 12, face: 'sw', lift: 0 },
+        { id: 'approval-5', kind: 'approval_spot', gx: 8, gy: 11, face: 'se', lift: 0 },
+      ],
+    },
+    {
+      id: 'meeting',
+      floor: [{ kind: 'carpet-teal', x0: 12, y0: 10, x1: 18, y1: 14 }],
+      props: [
+        { sprite: 'meeting-table', gx: 14, gy: 11, fw: 2, fd: 2 },
+        { sprite: 'seat-pouf', gx: 13, gy: 11, blocks: false, depthBias: -3 },
+        { sprite: 'seat-pouf', gx: 13, gy: 12, blocks: false, depthBias: -3 },
+        { sprite: 'seat-pouf', gx: 16, gy: 11, blocks: false, depthBias: -3 },
+        { sprite: 'seat-pouf', gx: 16, gy: 12, blocks: false, depthBias: -3 },
+        { sprite: 'seat-pouf', gx: 14, gy: 10, blocks: false, depthBias: -3 },
+        { sprite: 'seat-pouf', gx: 15, gy: 10, blocks: false, depthBias: -3 },
+        { sprite: 'plant-coral-04', gx: 17, gy: 13 },
+        { sprite: 'pot-plant-02', gx: 12, gy: 13 },
+      ],
+      spots: [
+        { id: 'meet-1', kind: 'meeting_seat', gx: 13, gy: 11, face: 'se', lift: 4 },
+        { id: 'meet-2', kind: 'meeting_seat', gx: 16, gy: 11, face: 'nw', lift: 4 },
+        { id: 'meet-3', kind: 'meeting_seat', gx: 13, gy: 12, face: 'se', lift: 4 },
+        { id: 'meet-4', kind: 'meeting_seat', gx: 16, gy: 12, face: 'nw', lift: 4 },
+        { id: 'meet-5', kind: 'meeting_seat', gx: 14, gy: 10, face: 'sw', lift: 4 },
+        { id: 'meet-6', kind: 'meeting_seat', gx: 15, gy: 10, face: 'sw', lift: 4 },
+      ],
+    },
+    {
+      id: 'walkway-decor',
+      floor: [],
+      props: [
+        { sprite: 'aquarium', gx: 17, gy: 7 },
+        { sprite: 'plant-seaweed-02', gx: 7, gy: 13, anim: { frames: ['plant-seaweed-02/2', 'plant-seaweed-02/3', 'plant-seaweed-02/0', 'plant-seaweed-02/1'], fps: 3 } },
+        { sprite: 'pot-plant-01', gx: 4, gy: 4 },
+      ],
+      spots: [],
+    },
+  ],
+  walls: [
+    { side: 'left', from: 0.4, to: 3.6, kind: 'sign-coffee' },
+    { side: 'left', from: 4.3, to: 7.7, kind: 'window' },
+    { side: 'left', from: 8.2, to: 11.8, kind: 'sign-hq' },
+    { side: 'left', from: 12.2, to: 13.8, kind: 'porthole' },
+    { side: 'right', from: 0.5, to: 1.5, kind: 'porthole' },
+    { side: 'right', from: 1.8, to: 4.8, kind: 'screen-agent-pod' },
+    { side: 'right', from: 5.0, to: 8.0, kind: 'screen-mission-log' },
+    { side: 'right', from: 8.5, to: 12.9, kind: 'window' },
+    { side: 'right', from: 13.3, to: 17.7, kind: 'window' },
+  ],
+  lamps: [
+    { gx: 2.6, gy: 2.4, z: 74 }, { gx: 8, gy: 6.4, z: 76 }, { gx: 14, gy: 6.4, z: 76 },
+    { gx: 8, gy: 9.4, z: 76 }, { gx: 13.5, gy: 9.2, z: 76 }, { gx: 2.4, gy: 9, z: 74 },
+    { gx: 2.8, gy: 12.4, z: 72 }, { gx: 15, gy: 12, z: 74 }, { gx: 11, gy: 2.4, z: 78 },
+  ],
+  hangingSigns: [{ id: 'sign-sandbox', sprite: 'sign-sandbox-off', gx: 10.6, gy: 3.2, z: 92 }],
+  outside: [
+    { sprite: 'coral-cluster-01', gx: -2.2, gy: 1.5, layer: 'back' },
+    { sprite: 'coral-cluster-02', gx: -2.0, gy: 9, layer: 'back' },
+    { sprite: 'coral-cluster-03', gx: 3, gy: -2.4, layer: 'back' },
+    { sprite: 'coral-cluster-01', gx: 15.5, gy: -2.2, layer: 'back' },
+    { sprite: 'coral-cluster-02', gx: -1.2, gy: 14.2, layer: 'front' },
+    { sprite: 'coral-cluster-03', gx: 4.2, gy: 15, layer: 'front' },
+    { sprite: 'coral-cluster-01', gx: 11, gy: 15.1, layer: 'front' },
+    { sprite: 'coral-cluster-02', gx: 18.3, gy: 13.6, layer: 'front' },
+    { sprite: 'coral-cluster-03', gx: 18.8, gy: 7.5, layer: 'front' },
+    { sprite: 'coral-cluster-01', gx: 18.6, gy: 1.2, layer: 'front' },
+  ],
+};
+
+// ---- derived data ----
+
+export interface BuiltLayout {
+  layout: OfficeLayout;
+  floor: FloorKind[];          // cols*rows
+  blocked: Uint8Array;         // 1 = not walkable
+  props: PropPlacement[];
+  spots: Spot[];
+}
+
+export function buildLayout(layout: OfficeLayout = OFFICE): BuiltLayout {
+  const { cols, rows } = layout;
+  const floor: FloorKind[] = new Array(cols * rows).fill('tile');
+  const blocked = new Uint8Array(cols * rows);
+  const props: PropPlacement[] = [];
+  const spots: Spot[] = [];
+  for (const room of layout.rooms) {
+    for (const f of room.floor) {
+      for (let y = f.y0; y < f.y1; y++) for (let x = f.x0; x < f.x1; x++) if (x < cols && y < rows) floor[y * cols + x] = f.kind;
+    }
+    for (const p of room.props) {
+      props.push(p);
+      if (p.blocks === false) continue;
+      for (let y = p.gy; y < p.gy + (p.fd ?? 1); y++) for (let x = p.gx; x < p.gx + (p.fw ?? 1); x++) {
+        if (x >= 0 && y >= 0 && x < cols && y < rows) blocked[y * cols + x] = 1;
+      }
+    }
+    spots.push(...room.spots);
+  }
+  return { layout, floor, blocked, props, spots };
+}

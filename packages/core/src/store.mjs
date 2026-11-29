@@ -56,7 +56,7 @@ export const hash = (v) => createHash('sha256').update(typeof v === 'string' ? v
 const j = (v) => (v === undefined ? null : JSON.stringify(v));
 const pj = (v) => { if (v == null) return null; try { return JSON.parse(v); } catch { return v; } };
 
-export const OPEN_TASK = ['queued', 'running', 'blocked', 'waiting_human', 'paused_budget'];
+export const OPEN_TASK = ['queued', 'running', 'blocked', 'waiting_human', 'paused_budget', 'interrupted'];
 
 export class Store {
   constructor(dataDir) {

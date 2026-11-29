@@ -3,6 +3,8 @@
 import { Core } from '../../core/src/core.mjs';
 import { startServer } from '../../core/src/server.mjs';
 import { loadWorkspace } from '../../core/src/workspace.mjs';
+import { resolveMode } from '../../core/src/modes.mjs';
+import { seedSandbox } from '../../core/src/seed.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(`--${n}`); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; };
@@ -51,10 +53,29 @@ switch (cmd) {
     break;
   }
   case 'serve': {
-    if (flag('continuous')) core.store.setOverride('runtime.mode', 'continuous');
-    const { port } = startServer(core, { port: Number(opt('port', 0)) || undefined });
+    const modeProvider = () => resolveMode({ ws: core.W, store: core.store });
+    core.modeProvider = modeProvider;
+    const sandbox = new Core(wsPath, { instance: 'sandbox', modeProvider });
+    // Phase 2 default: Sandbox until a human chooses otherwise.
+    if (!core.store.getFlag('mode.initialized')) {
+      core.store.setFlag('mode.manual', { mode: 'sandbox', until: null, by: 'system', at: new Date().toISOString(), reason: 'Fase 2: Sandbox por defecto' });
+      core.store.setFlag('mode.initialized', true);
+    }
+    seedSandbox(sandbox);
+    // Tasks interrupted by a previous shutdown go back to the queue (they only run again when the mode allows it).
+    for (const c of [core, sandbox]) for (const t of c.store.listTasks({ status: 'interrupted', limit: 500 })) c.store.updateTask(t.id, { status: 'queued' });
+    const shutdown = async () => {
+      for (const c of [core, sandbox]) for (const r of c.running.values()) r.controller?.abort();
+      const pending = [core, sandbox].flatMap((c) => [...c.running.values()].map((r) => r.promise));
+      await Promise.race([Promise.allSettled(pending), new Promise((ok) => setTimeout(ok, 8000))]);
+      console.log('agent-core detenido');
+      process.exit(0);
+    };
+    const { port } = startServer({ real: core, sandbox }, { port: Number(opt('port', 0)) || undefined, onShutdown: shutdown });
     core.startLoop(60_000);
-    console.log(`agent-core · ${core.W.name} · http://127.0.0.1:${port} · modo ${core.mode()}`);
+    process.on('SIGINT', shutdown);
+    const m = modeProvider();
+    console.log(`agent-core · ${core.W.name} · http://127.0.0.1:${port} · modo ${m.mode}${m.blockedReason ? ' (' + m.blockedReason + ')' : ''}`);
     break;
   }
   case 'tick': {

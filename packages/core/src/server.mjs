@@ -1,32 +1,129 @@
-// Local HTTP API + SSE + dashboard for one workspace. Binds to 127.0.0.1 only; mutating calls need the local token.
+// Local HTTP API + SSE + static app for one workspace, serving two instances: "real" and "sandbox".
+// Binds to 127.0.0.1 only; mutating calls need the local token (injected into the served app).
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { join, resolve, dirname } from 'node:path';
+import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
+import { join, resolve, dirname, extname, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import YAML from 'yaml';
 import { Knowledge } from './knowledge.mjs';
+import { resolveMode, setManualMode, clearManualMode, normalizeSchedule } from './modes.mjs';
+import { seedSandbox } from './seed.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const DASHBOARD = resolve(here, '../../dashboard/index.html');
+const LEGACY = resolve(here, '../../dashboard/index.html');
+const APP_DIST = resolve(here, '../../../apps/hq/dist');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.webp': 'image/webp' };
+const CONFIG_KEYS = [/^model\.(agent|intent)\.[\w.-]+$/, /^budget\.(workspace|agent\.[\w-]+)\.(runs|costUsd)$/, /^level\.[\w.*-]+$/, /^agent\.[\w-]+\.enabled$/, /^agent\.[\w-]+\.skill\.[\w:.-]+\.enabled$/, /^sensor\.[\w-]+\.enabled$/, /^runtime\.maxParallelRuns$/];
+const REPLAY_TYPES = new Set(['agent.state', 'task.created', 'task.updated', 'decision.created', 'decision.resolved', 'run.started', 'run.finished', 'event.emitted', 'entity.recorded']);
 
-const CONFIG_KEYS = [/^model\.(agent|intent)\.[\w.-]+$/, /^budget\.(workspace|agent\.[\w-]+)\.(runs|costUsd)$/, /^level\.[\w.*-]+$/, /^agent\.[\w-]+\.enabled$/, /^sensor\.[\w-]+\.enabled$/, /^runtime\.(mode|maxParallelRuns)$/];
-
-export function startServer(core, { port } = {}) {
-  const tokenFile = join(core.ws.runtime.dataDir, 'api-token');
+/**
+ * @param {{ real: import('./core.mjs').Core, sandbox: import('./core.mjs').Core }} cores
+ */
+export function startServer(cores, { port, onShutdown } = {}) {
+  const real = cores.real;
+  const tokenFile = join(real.ws.runtime.dataDir, 'api-token');
   if (!existsSync(tokenFile)) writeFileSync(tokenFile, randomBytes(24).toString('hex'));
   const token = readFileSync(tokenFile, 'utf8').trim();
-  const knowledge = () => new Knowledge({ root: core.ws.root, entities: core.ws.entities });
-  let busy = null; // current manual cycle
+  const busy = { real: null, sandbox: null };
+  const clients = new Set();
+  let replay = null; // { timer, startedAt, total, sent, speed }
 
+  const mode = () => resolveMode({ ws: real.W, store: real.store });
+  const defaultInstance = () => (mode().mode === 'sandbox' ? 'sandbox' : 'real');
+  const pick = (url, body) => {
+    const name = (body && body.instance) || url.searchParams.get('instance') || defaultInstance();
+    return { name, core: name === 'sandbox' ? cores.sandbox : real };
+  };
+  const knowledgeOf = (core) => new Knowledge({ root: core.ws.root, entities: core.ws.entities, base: core.ws.knowledgeRoot });
   const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
   const readBody = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch { ok({}); } }); });
-  const background = (label, fn) => {
-    if (busy) return { started: false, busy };
-    busy = label;
-    fn().catch((e) => core.log(`[${label}] ${e.message}`)).finally(() => { busy = null; });
+  const background = (inst, label, fn) => {
+    if (busy[inst]) return { started: false, busy: busy[inst] };
+    busy[inst] = label;
+    fn().catch((e) => real.log(`[${label}] ${e.message}`)).finally(() => { busy[inst] = null; });
     return { started: true };
   };
+  /** Mutations that start work must match the current mode. */
+  const workGate = (instName) => {
+    const m = mode();
+    if (m.mode === 'rest') return 'Rest Mode: no se inician ejecuciones. Cambiá de modo para enviar o encolar.';
+    if (instName === 'sandbox' && m.mode !== 'sandbox') return 'El sandbox solo acepta trabajo en Sandbox Mode.';
+    if (instName === 'real' && m.mode !== 'working') return 'Los datos reales solo aceptan trabajo en Working Mode.';
+    return null;
+  };
+
+  function agentDetail(core, id) {
+    const snap = core.snapshot();
+    const agent = snap.agents.find((a) => a.id === id);
+    if (!agent) return null;
+    const spec = core.agent(id);
+    const tasks = core.store.listTasks({ agentId: id, limit: 100 });
+    const chat = tasks.filter((t) => t.intent === 'user_message').reverse()
+      .map((t) => ({ id: t.id, message: t.input?.message, status: t.status, reply: t.output?.summary || null, error: t.error, createdAt: t.createdAt, finishedAt: t.finishedAt }));
+    const k = knowledgeOf(core);
+    let results = [];
+    try { results = k.query({ limit: 500 }).filter((e) => e._updatedBy === id).slice(0, 50); } catch {}
+    return {
+      agent: { ...agent, instructions: spec.instructions, responsibilities: spec.responsibilities || [], limits: spec.limits || [], doneCriteria: spec.doneCriteria || [],
+        skillsDetail: (spec.skills || []).map((s) => ({ ...s, enabled: core.store.getOverride(`agent.${id}.skill.${s.name}.enabled`) !== false })) },
+      tasks: tasks.filter((t) => t.intent !== 'user_message'),
+      decisions: core.store.listDecisions({ limit: 500 }).filter((d) => d.agentId === id),
+      chat, results,
+      runs: core.store.q('SELECT * FROM runs WHERE agent_id = ? ORDER BY started_at DESC LIMIT 20', id),
+    };
+  }
+
+  function startReplay(speed = 4) {
+    stopReplay();
+    const evs = real.store.q('SELECT * FROM events ORDER BY seq').filter((e) => REPLAY_TYPES.has(e.type))
+      .map((e) => ({ seq: e.seq, type: e.type, ts: e.ts, agentId: e.agent_id, taskId: e.task_id, payload: e.payload ? JSON.parse(e.payload) : null }));
+    if (!evs.length) return { started: false, reason: 'no hay eventos grabados para reproducir' };
+    replay = { startedAt: new Date().toISOString(), total: evs.length, sent: 0, speed, timer: null };
+    broadcast({ type: 'replay.started', instance: 'replay', payload: { total: evs.length } });
+    let i = 0;
+    const step = () => {
+      if (!replay) return;
+      const e = evs[i++];
+      broadcast({ ...e, instance: 'replay', replay: true });
+      replay.sent = i;
+      if (i >= evs.length) { broadcast({ type: 'replay.finished', instance: 'replay', payload: {} }); replay = null; return; }
+      const gap = Math.min(2500, Math.max(150, Date.parse(evs[i].ts) - Date.parse(e.ts))) / speed;
+      replay.timer = setTimeout(step, gap);
+    };
+    step();
+    return { started: true, total: evs.length };
+  }
+  function stopReplay() { if (replay) { clearTimeout(replay.timer); replay = null; broadcast({ type: 'replay.stopped', instance: 'replay', payload: {} }); } }
+  function broadcast(e) { const s = `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`; for (const c of clients) c.write(s); }
+
+  // Poll both stores for new events and fan them out over SSE.
+  const cursors = { real: real.store.recentEvents(1)[0]?.seq || 0, sandbox: cores.sandbox.store.recentEvents(1)[0]?.seq || 0 };
+  let lastMode = mode().mode;
+  setInterval(() => {
+    for (const [name, core] of Object.entries(cores)) {
+      for (const e of core.store.eventsSince(cursors[name], 300)) { cursors[name] = e.seq; broadcast({ ...e, instance: name }); }
+    }
+    const m = mode().mode;
+    if (m !== lastMode) { // schedule boundary crossed
+      real.store.emit('system.mode_changed', { payload: { from: lastMode, to: m, source: 'schedule' } });
+      lastMode = m;
+    }
+    for (const c of clients) c.write(': ping\n\n');
+  }, 1000);
+
+  function serveStatic(res, p) {
+    if (!existsSync(APP_DIST)) {
+      const html = readFileSync(LEGACY, 'utf8').replace('__AGENTCORE_TOKEN__', token);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(html);
+    }
+    let file = normalize(join(APP_DIST, decodeURIComponent(p)));
+    if (!file.startsWith(APP_DIST + sep) && file !== APP_DIST) { res.writeHead(403); return res.end(); }
+    if (!existsSync(file) || statSync(file).isDirectory()) file = join(APP_DIST, 'index.html');
+    let body = readFileSync(file);
+    if (file.endsWith('index.html')) body = body.toString('utf8').replace('__AGENTCORE_TOKEN__', token);
+    res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': file.endsWith('index.html') ? 'no-store' : 'max-age=3600' });
+    res.end(body);
+  }
 
   const server = createServer(async (req, res) => {
     const host = (req.headers.host || '').split(':')[0];
@@ -34,73 +131,124 @@ export function startServer(core, { port } = {}) {
     const url = new URL(req.url, 'http://127.0.0.1');
     const p = url.pathname;
     try {
-      if (req.method === 'GET' && p === '/') {
-        const html = readFileSync(DASHBOARD, 'utf8').replace('__AGENTCORE_TOKEN__', token);
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-        return res.end(html);
+      if (req.method === 'GET' && p === '/legacy') {
+        const html = readFileSync(LEGACY, 'utf8').replace('__AGENTCORE_TOKEN__', token);
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(html);
       }
-      if (req.method === 'GET' && p === '/api/state') return json(res, 200, { ...core.snapshot(), busy });
-      if (req.method === 'GET' && p === '/api/presentation') return json(res, 200, core.ws.presentation || {});
+      if (req.method === 'GET' && !p.startsWith('/api/')) return serveStatic(res, p);
+
+      // ---------- reads
+      if (req.method === 'GET' && p === '/api/mode') return json(res, 200, { ...mode(), replay: replay && { sent: replay.sent, total: replay.total, speed: replay.speed } });
+      if (req.method === 'GET' && p === '/api/state') {
+        const { name, core } = pick(url);
+        return json(res, 200, { ...core.snapshot(), instance: name, mode: mode(), busy: busy[name], replay: replay && { sent: replay.sent, total: replay.total } });
+      }
+      if (req.method === 'GET' && p === '/api/presentation') return json(res, 200, real.ws.presentation || {});
       if (req.method === 'GET' && p === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-        let seq = Number(url.searchParams.get('since') || core.store.recentEvents(1)[0]?.seq || 0);
-        const timer = setInterval(() => {
-          for (const e of core.store.eventsSince(seq, 200)) { seq = e.seq; res.write(`id: ${e.seq}\nevent: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`); }
-          res.write(': ping\n\n');
-        }, 1000);
-        req.on('close', () => clearInterval(timer));
+        res.write(': connected\n\n');
+        clients.add(res);
+        req.on('close', () => clients.delete(res));
         return;
       }
-      if (req.method === 'GET' && p === '/api/events/recent') return json(res, 200, core.store.recentEvents(Number(url.searchParams.get('limit') || 100)));
-      if (req.method === 'GET' && p.startsWith('/api/tasks/')) {
-        const id = p.split('/')[3];
-        const task = core.store.getTask(id);
+      if (req.method === 'GET' && p === '/api/events/recent') {
+        const { name, core } = pick(url);
+        return json(res, 200, core.store.recentEvents(Number(url.searchParams.get('limit') || 100)).map((e) => ({ ...e, instance: name })));
+      }
+      let m;
+      if (req.method === 'GET' && (m = p.match(/^\/api\/agents\/([\w-]+)$/))) {
+        const d = agentDetail(pick(url).core, m[1]);
+        return d ? json(res, 200, d) : json(res, 404, { error: 'not found' });
+      }
+      if (req.method === 'GET' && (m = p.match(/^\/api\/tasks\/([\w-]+)$/))) {
+        const { core } = pick(url);
+        const task = core.store.getTask(m[1]);
         if (!task) return json(res, 404, { error: 'not found' });
-        return json(res, 200, { task, runs: core.store.q('SELECT * FROM runs WHERE task_id = ? ORDER BY started_at', id), decisions: core.store.listDecisions({ limit: 500 }).filter((d) => d.taskId === id), children: core.store.q('SELECT id, agent_id, intent, status FROM tasks WHERE parent_task_id = ?', id) });
+        return json(res, 200, { task, runs: core.store.q('SELECT * FROM runs WHERE task_id = ? ORDER BY started_at', m[1]), decisions: core.store.listDecisions({ limit: 500 }).filter((d) => d.taskId === m[1]), children: core.store.q('SELECT id, agent_id, intent, status FROM tasks WHERE parent_task_id = ?', m[1]) });
+      }
+      if (req.method === 'GET' && p === '/api/entities') {
+        const { core } = pick(url);
+        const k = knowledgeOf(core);
+        return json(res, 200, { types: Object.keys(k.types), items: k.query({ type: url.searchParams.get('type') || undefined, text: url.searchParams.get('q') || undefined, limit: 500 }) });
+      }
+      if (req.method === 'GET' && p === '/api/entity') {
+        const { core } = pick(url);
+        return json(res, 200, knowledgeOf(core).get(url.searchParams.get('type'), url.searchParams.get('id')));
       }
       if (req.method === 'GET' && p === '/api/knowledge') {
-        const folder = url.searchParams.get('folder');
-        if (folder) return json(res, 200, knowledge().listDocuments(folder));
-        return json(res, 200, knowledge().query({ type: url.searchParams.get('type') || undefined, limit: 200 }));
+        const { core } = pick(url);
+        const k = knowledgeOf(core);
+        const folders = ['digests', 'research/prep', 'research/evidence', 'design-system/audits'];
+        return json(res, 200, folders.map((f) => ({ folder: f, docs: k.listDocuments(f) })));
       }
-      if (req.method === 'GET' && p === '/api/knowledge/doc') return json(res, 200, { content: knowledge().readDocument(url.searchParams.get('path') || '') });
+      if (req.method === 'GET' && p === '/api/knowledge/doc') return json(res, 200, { content: knowledgeOf(pick(url).core).readDocument(url.searchParams.get('path') || '') });
 
+      // ---------- mutations
       if (req.method !== 'POST') return json(res, 404, { error: 'not found' });
       if (req.headers['x-agentcore-token'] !== token) return json(res, 401, { error: 'missing or invalid token' });
       const body = await readBody(req);
+      const { name: inst, core } = pick(url, body);
 
-      let m;
+      if (p === '/api/mode') {
+        if (body.mode === 'schedule') { const c = clearManualMode({ ws: real.W, store: real.store }); lastMode = c.mode; return json(res, 200, c); }
+        const r = setManualMode({ ws: real.W, store: real.store, mode: body.mode, duration: body.duration, until: body.until, autonomy: body.autonomy, reason: body.reason });
+        lastMode = r.mode; // the manual change already emitted system.mode_changed
+        if (r.mode === 'sandbox') seedSandbox(cores.sandbox);
+        return json(res, 200, r);
+      }
+      if (p === '/api/schedule') {
+        const s = normalizeSchedule(body.schedule || {});
+        real.store.setOverride('schedule', s);
+        const after = mode();
+        if (after.mode !== lastMode) { real.store.emit('system.mode_changed', { payload: { from: lastMode, to: after.mode, source: 'schedule' } }); lastMode = after.mode; }
+        return json(res, 200, after);
+      }
       if ((m = p.match(/^\/api\/decisions\/([\w-]+)\/resolve$/))) {
         if (!['approved', 'rejected', 'edited'].includes(body.status)) return json(res, 400, { error: 'status must be approved|rejected|edited' });
         return json(res, 200, core.resolveDecision(m[1], body));
       }
-      if ((m = p.match(/^\/api\/agents\/([\w-]+)\/message$/))) return json(res, 200, core.message(m[1], String(body.text || '').slice(0, 4000)));
-      if ((m = p.match(/^\/api\/agents\/([\w-]+)\/tasks$/))) return json(res, 200, core.createManualTask({ agentId: m[1], intent: body.intent, input: body.input, model: body.model }));
+      if ((m = p.match(/^\/api\/agents\/([\w-]+)\/message$/))) {
+        const g = workGate(inst); if (g) return json(res, 409, { error: g });
+        const r = core.message(m[1], String(body.text || '').slice(0, 4000));
+        if (body.run !== false) background(inst, `chat:${m[1]}`, () => core.runQueue({ manual: true, agentId: m[1], maxRuns: 1 }));
+        return json(res, 200, r);
+      }
+      if ((m = p.match(/^\/api\/agents\/([\w-]+)\/tasks$/))) {
+        const g = workGate(inst); if (g) return json(res, 409, { error: g });
+        return json(res, 200, core.createManualTask({ agentId: m[1], intent: body.intent, input: body.input, model: body.model }));
+      }
       if (p === '/api/config') {
         if (!CONFIG_KEYS.some((re) => re.test(body.key))) return json(res, 400, { error: `key not editable: ${body.key}` });
-        if (body.key.startsWith('model.') && body.value && /fable/i.test(body.value)) return json(res, 400, { error: 'fable requires explicit authorization (models.forbidden)' });
-        if (body.key.startsWith('level.') && body.value && !['A2', 'A3'].includes(body.value)) return json(res, 400, { error: 'only A2/A3 can be set from the app' });
+        if (body.key.startsWith('model.') && body.value && /fable/i.test(body.value)) return json(res, 400, { error: 'fable requiere autorización explícita' });
+        if (body.key.startsWith('level.') && body.value && !['A2', 'A3'].includes(body.value)) return json(res, 400, { error: 'solo A2/A3 desde la app' });
         core.store.setOverride(body.key, body.value);
         return json(res, 200, { ok: true });
       }
-      if (p === '/api/cycle') return json(res, 202, background('cycle', () => core.tick({ sensors: body.sensors !== false, force: !!body.force, manual: true, maxRuns: body.maxRuns ?? Infinity })));
-      if (p === '/api/queue/run') return json(res, 202, background('queue', () => core.runQueue({ manual: true, maxRuns: body.maxRuns ?? Infinity, agentId: body.agentId })));
-      if ((m = p.match(/^\/api\/sensors\/([\w-]+)\/run$/))) return json(res, 202, background(`sensor:${m[1]}`, async () => { await core.runSensors({ ids: [m[1]], force: true }); core.processTriggers(); }));
-      if (p === '/api/stop') { core.setStopped(!!body.on); return json(res, 200, { stopped: core.isStopped() }); }
-      if (p === '/api/resume') { core.store.setFlag('paused', false); core.store.setFlag('pausedUntil', null); core.store.setFlag('pausedReason', null); core.store.emit('system.resumed', { payload: { by: 'human' } }); return json(res, 200, { ok: true }); }
+      if (p === '/api/cycle') { const g = workGate(inst); if (g) return json(res, 409, { error: g }); return json(res, 202, background(inst, 'cycle', () => core.tick({ sensors: body.sensors !== false, force: !!body.force, manual: true, maxRuns: body.maxRuns ?? Infinity }))); }
+      if (p === '/api/queue/run') { const g = workGate(inst); if (g) return json(res, 409, { error: g }); return json(res, 202, background(inst, 'queue', () => core.runQueue({ manual: true, maxRuns: body.maxRuns ?? Infinity, agentId: body.agentId }))); }
+      if ((m = p.match(/^\/api\/sensors\/([\w-]+)\/run$/))) { const g = workGate('real'); if (g) return json(res, 409, { error: g }); return json(res, 202, background('real', `sensor:${m[1]}`, async () => { await real.runSensors({ ids: [m[1]], force: true }); real.processTriggers(); })); }
+      if (p === '/api/stop') { for (const c of Object.values(cores)) c.setStopped(!!body.on); return json(res, 200, { stopped: real.isStopped() }); }
+      if (p === '/api/stop-now') { let n = 0; for (const c of Object.values(cores)) n += c.stopNow(); stopReplay(); return json(res, 200, { stopped: true, interrupted: n }); }
+      if (p === '/api/resume') { for (const c of Object.values(cores)) { c.store.setFlag('paused', false); c.store.setFlag('pausedUntil', null); c.store.setFlag('pausedReason', null); c.store.emit('system.resumed', { payload: { by: 'human' } }); } return json(res, 200, { ok: true }); }
       if ((m = p.match(/^\/api\/tasks\/([\w-]+)\/cancel$/))) {
         const t = core.store.getTask(m[1]);
-        if (!t || !['queued', 'paused_budget', 'blocked'].includes(t.status)) return json(res, 400, { error: 'only queued/paused/blocked tasks can be cancelled' });
+        if (!t || !['queued', 'paused_budget', 'blocked', 'interrupted'].includes(t.status)) return json(res, 400, { error: 'solo se cancelan tareas en cola, pausadas, bloqueadas o interrumpidas' });
         return json(res, 200, core.store.updateTask(m[1], { status: 'cancelled', finishedAt: new Date().toISOString() }));
+      }
+      if (p === '/api/replay') return json(res, 200, startReplay(Number(body.speed) || 4));
+      if (p === '/api/replay/stop') { stopReplay(); return json(res, 200, { ok: true }); }
+      if (p === '/api/sandbox/reseed') { cores.sandbox.store.setFlag('seeded', null); return json(res, 200, seedSandbox(cores.sandbox)); }
+      if (p === '/api/shutdown') {
+        json(res, 200, { ok: true, running: [...Object.values(cores)].reduce((n, c) => n + c.running.size, 0) });
+        setTimeout(() => onShutdown ? onShutdown() : process.exit(0), 300);
+        return;
       }
       return json(res, 404, { error: 'not found' });
     } catch (e) {
       return json(res, 500, { error: e.message });
     }
   });
-  const listenPort = port || core.W.runtime.port || 4317;
+  const listenPort = port || real.W.runtime.port || 4317;
   server.listen(listenPort, '127.0.0.1');
   return { server, port: listenPort, token };
 }
-
-export function presentationYaml(core) { return YAML.stringify(core.ws.presentation || {}); }

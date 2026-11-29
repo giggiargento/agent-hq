@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Office Dev Harness</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b1030; color: #e4ecf7; font: 12px 'Pixelify Sans', monospace; overflow: hidden; }
+      #office { position: absolute; inset: 0; }
+      #panel { position: absolute; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 4px; max-width: 560px; z-index: 2; }
+      #panel button, #panel select { background: #2c3150; color: #e4ecf7; border: 1px solid #4a5275; padding: 3px 7px; font: inherit; cursor: pointer; }
+      #panel button.on { background: #39c2b0; color: #0b1030; }
+      #log { position: absolute; left: 8px; bottom: 8px; z-index: 2; color: #9bdcf5; }
+    </style>
+  </head>
+  <body>
+    <div id="office"></div>
+    <div id="panel"></div>
+    <div id="log"></div>
+    <script type="module" src="/src/office/dev.ts"></script>
+  </body>
+</html>

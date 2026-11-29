@@ -50,6 +50,30 @@
       }
     },
     "goals": { "type": "array", "items": { "type": "string" } },
+    "authorization": {
+      "type": "object",
+      "description": "Corporate authorization gates. working=false keeps Working Mode locked.",
+      "properties": {
+        "working": { "type": "boolean", "default": false },
+        "fallback": { "enum": ["rest", "sandbox"], "default": "rest" },
+        "note": { "type": "string" }
+      }
+    },
+    "schedule": {
+      "type": "object",
+      "properties": {
+        "timezone": { "type": "string" },
+        "days": { "type": "object", "description": "Keys: sun..sat or ranges like mon-fri; values { mode: working|sandbox|rest, from, to, autonomy: auto|on_demand }" },
+        "outsideHours": { "enum": ["rest", "sandbox"] }
+      }
+    },
+    "sandbox": {
+      "type": "object",
+      "properties": {
+        "budgets": { "type": "object", "properties": { "dailyRuns": { "type": "integer" }, "dailyCostUsd": { "type": "number" } } },
+        "replayByDefault": { "type": "boolean", "default": true }
+      }
+    },
     "models": {
       "type": "object",
       "additionalProperties": false,

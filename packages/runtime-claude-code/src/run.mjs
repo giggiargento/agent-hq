@@ -78,6 +78,11 @@ export function runClaude(o) {
     let stderr = '';
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; child.kill(); }, o.timeoutMs || 10 * 60_000);
+    let aborted = false;
+    if (o.signal) {
+      if (o.signal.aborted) { aborted = true; child.kill(); }
+      else o.signal.addEventListener('abort', () => { aborted = true; child.kill(); }, { once: true });
+    }
 
     child.stdout.on('data', (chunk) => {
       buf += chunk.toString();
@@ -100,6 +105,7 @@ export function runClaude(o) {
       resolvePromise({
         exitCode: code,
         timedOut,
+        aborted,
         durationMs: Date.now() - started,
         init,
         result,
@@ -127,7 +133,7 @@ export function toRunRecord(r) {
     modelUsage: res.modelUsage,
     permissionDenials: res.permission_denials || [],
     // Note: the CLI can report subtype "success" together with is_error=true (e.g. "Not logged in").
-    exit: r.timedOut ? 'timeout'
+    exit: r.aborted ? 'killed' : r.timedOut ? 'timeout'
       : res.subtype === 'error_max_turns' ? 'max_turns'
       : res.subtype === 'success' && !res.is_error ? 'success' : 'error',
     error: res.is_error ? String(res.result || res.terminal_reason || '').slice(0, 300) : undefined,

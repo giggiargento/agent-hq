@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { post, type Decision, type Task } from '../api/client';
+import { Icon } from '../ui/icons';
+import { ago, StatePill } from '../ui/kit';
+
+export type Act = (fn: () => Promise<any>, ok?: string) => void;
+
+const TASK_STATE: Record<string, string> = { running: 'working', done: 'completed', failed: 'error', queued: 'idle', paused_budget: 'waiting', blocked: 'waiting', interrupted: 'waiting', cancelled: 'idle', waiting_human: 'needs_approval' };
+export function TaskStatus({ status }: { status: string }) {
+  return <span className={`chip st st-${TASK_STATE[status] || 'idle'}`}>{status}</span>;
+}
+
+export function DecisionCard({ d, instance, act, compact }: { d: Decision; instance: string; act: Act; compact?: boolean }) {
+  const [note, setNote] = useState('');
+  const [choice, setChoice] = useState(d.options?.[0] || '');
+  const [showArgs, setShowArgs] = useState(false);
+  const resolve = (status: 'approved' | 'rejected') => act(() => post(`/api/decisions/${d.id}/resolve`, { status, note: note || undefined, choice: d.options?.length ? choice : undefined, instance }), status === 'approved' ? 'Aprobada' : 'Rechazada');
+  const copy = () => navigator.clipboard?.writeText(typeof d.proposedAction?.args?.body === 'string' ? d.proposedAction.args.body : JSON.stringify(d.proposedAction?.args, null, 2));
+  return (
+    <article className="card" style={{ marginBottom: 10 }}>
+      <div className="row small">
+        <span className="chip"><Icon name="whale" size={12} />{d.agentId}</span>
+        {d.level && <span className="chip" style={{ color: d.level === 'A4' ? 'var(--coral)' : 'var(--lamp)' }}>{d.level}</span>}
+        {d.actionClass && <span className="chip">{d.actionClass}</span>}
+        <span className="grow" /><span className="mute">{ago(d.createdAt)}</span>
+      </div>
+      <div className="h3" style={{ margin: '6px 0' }}>{d.title}</div>
+      {!compact && d.context && <div className="px-inset pre small" style={{ padding: 8, maxHeight: 180, overflow: 'auto' }}>{d.context}</div>}
+      {d.proposedAction && (
+        <div style={{ marginTop: 6 }}>
+          <button className="btn sm ghost" onClick={() => setShowArgs(!showArgs)}><Icon name="send" size={12} />{d.proposedAction.tool.replace(/^mcp__claude_ai_/, '').replace('__', ' · ')}</button>
+          <button className="btn sm ghost" onClick={copy} data-tip="Copiar el contenido para aplicarlo a mano">Copiar</button>
+          {showArgs && <pre className="px-inset mono pre" style={{ padding: 8, maxHeight: 200, overflow: 'auto' }}>{JSON.stringify(d.proposedAction.args, null, 2)}</pre>}
+        </div>
+      )}
+      {d.status === 'open' ? (
+        <div className="row" style={{ marginTop: 8 }}>
+          {d.options?.length ? <select className="select" value={choice} onChange={(e) => setChoice(e.target.value)} aria-label="Opción">{d.options.map((o) => <option key={o}>{o}</option>)}</select> : null}
+          <input className="input grow" placeholder="Nota (opcional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button className="btn ok sm" onClick={() => resolve('approved')}><Icon name="check" size={14} />Aprobar</button>
+          <button className="btn danger sm" onClick={() => resolve('rejected')}><Icon name="x" size={14} />Rechazar</button>
+        </div>
+      ) : (
+        <div className="small dim" style={{ marginTop: 6 }}>
+          {d.status === 'approved' ? '✓ aprobada' : d.status === 'rejected' ? '✗ rechazada' : d.status}
+          {d.applyStatus === 'pending_manual' && ' · aplicación manual pendiente (no se escribe en sistemas externos)'}
+          {d.resolution?.choice && ` · ${d.resolution.choice}`}{d.resolution?.note && ` · “${d.resolution.note}”`}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export function TaskRow({ t, onClick }: { t: Task; onClick?: () => void }) {
+  return (
+    <tr className={onClick ? 'click' : ''} onClick={onClick}>
+      <td><b>{t.agentId}</b><div className="small mute">{t.intent}</div></td>
+      <td><TaskStatus status={t.status} /></td>
+      <td className="small dim">{t.trigger || t.createdBy}</td>
+      <td className="small dim">{ago(t.updatedAt)}</td>
+      <td className="small">{(t.output?.summary || t.error || '').slice(0, 120)}</td>
+    </tr>
+  );
+}
+
+export { StatePill };

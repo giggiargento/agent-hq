@@ -16,16 +16,33 @@ import { writeRunSettings } from '../../runtime-claude-code/src/settings.mjs';
 const RUNNING_STATES = new Set(['working', 'thinking', 'collaborating']);
 
 export class Core {
-  constructor(root, { log = (m) => console.log(m) } = {}) {
+  /**
+   * @param {string} root workspace root
+   * @param {object} o
+   * @param {'real'|'sandbox'} [o.instance] sandbox = isolated store, knowledge and budgets under <dataDir>/sandbox
+   * @param {() => {mode:string, autonomy:string|null}} [o.modeProvider] effective operating mode (shared by both instances)
+   */
+  constructor(root, { log = (m) => console.log(m), instance = 'real', modeProvider = null } = {}) {
     this.root = root;
     this.log = log;
+    this.instance = instance;
+    this.modeProvider = modeProvider;
     this.reload();
     this.running = new Map(); // taskId -> promise
     this.loopTimer = null;
   }
 
   reload() {
-    this.ws = loadWorkspace(this.root);
+    const ws = loadWorkspace(this.root);
+    if (this.instance === 'sandbox') {
+      const dataDir = join(ws.runtime.dataDir, 'sandbox');
+      const sb = ws.workspace.sandbox || {};
+      this.ws = {
+        ...ws, sandbox: true, knowledgeRoot: join(dataDir, 'knowledge'),
+        runtime: { ...ws.runtime, dataDir },
+        workspace: { ...ws.workspace, sensors: [], budgets: { dailyRuns: 10, dailyCostUsd: 2, ...(sb.budgets || {}) }, runtime: { ...ws.workspace.runtime, applyEnabled: false } },
+      };
+    } else this.ws = ws;
     if (this.ws.errors.length) throw new Error(`workspace invalid:\n${this.ws.errors.join('\n')}`);
     this.store ??= new Store(this.ws.runtime.dataDir);
   }
@@ -41,8 +58,25 @@ export class Core {
   setStopped(on) {
     if (on) writeFileSync(this.stopFile(), new Date().toISOString());
     else if (existsSync(this.stopFile())) rmSync(this.stopFile());
+    if (!on) for (const t of this.store.listTasks({ status: 'interrupted', limit: 500 })) this.store.updateTask(t.id, { status: 'queued' });
     this.store.emit(on ? 'system.paused' : 'system.resumed', { payload: { reason: on ? 'kill switch' : 'kill switch released' } });
   }
+  /** "Detener ya": kill switch + abort running Claude processes. Their tasks become "interrupted" and are requeued on resume. */
+  stopNow() {
+    this.setStopped(true);
+    for (const r of this.running.values()) r.controller?.abort();
+    return this.running.size;
+  }
+  /** Whether runs may start now. Manual = started by a human from the app/CLI. */
+  canRun({ manual }) {
+    const m = this.modeProvider?.();
+    if (!m) return { ok: true };
+    if (this.instance === 'sandbox') return m.mode === 'sandbox' && manual ? { ok: true } : { ok: false, reason: m.mode === 'sandbox' ? 'en Sandbox solo se ejecuta a pedido' : 'modo ' + m.mode + ': el sandbox no ejecuta' };
+    if (m.mode !== 'working') return { ok: false, reason: 'modo ' + m.mode + ': no se inician ejecuciones de trabajo' };
+    if (!manual && m.autonomy !== 'auto') return { ok: false, reason: 'Working bajo demanda: solo ejecuciones manuales' };
+    return { ok: true };
+  }
+  get isSandbox() { return this.instance === 'sandbox'; }
   mode() { return this.store.getOverride('runtime.mode') || this.W.runtime.mode || 'controlled'; }
 
   // ---------------- triggers
@@ -120,6 +154,8 @@ export class Core {
   /** Runs runnable tasks respecting maxParallelRuns, budgets and the kill switch. */
   async runQueue({ maxRuns = Infinity, agentId, manual = false } = {}) {
     if (this.isStopped()) { this.log('[queue] kill switch active'); return []; }
+    const gate = this.canRun({ manual });
+    if (!gate.ok) { this.log('[queue] ' + gate.reason); return []; }
     if (!manual && !isActiveHours(this.W)) { this.log('[queue] outside active hours'); return []; }
     const maxParallel = this.store.getOverride('runtime.maxParallelRuns') ?? this.W.runtime.maxParallelRuns ?? 2;
     const results = [];
@@ -141,11 +177,12 @@ export class Core {
         continue;
       }
       started++;
-      const p = executeTask({ ws: this.ws, store: this.store, task, log: this.log })
+      const controller = new AbortController();
+      const p = executeTask({ ws: this.ws, store: this.store, task, log: this.log, signal: controller.signal })
         .then((r) => { results.push({ taskId: task.id, ...r }); })
         .catch((e) => { this.log(`[run] ${task.id} crashed: ${e.message}`); this.store.updateTask(task.id, { status: 'failed', error: e.message, finishedAt: now() }); this.store.setLive(agent.id, 'error', e.message, task.id); })
         .finally(() => { pending.delete(p); this.running.delete(task.id); });
-      this.running.set(task.id, { agentId: task.agentId, promise: p });
+      this.running.set(task.id, { agentId: task.agentId, promise: p, controller });
       pending.add(p);
     }
     await Promise.all(pending);
@@ -155,7 +192,9 @@ export class Core {
   /** One full cycle: sensors → triggers → queue. In controlled mode this is only called manually. */
   async tick({ sensors = true, force = false, runQueue = true, manual = false, maxRuns } = {}) {
     if (this.isStopped()) { this.log('[tick] kill switch active'); return { stopped: true }; }
-    const s = sensors ? await this.runSensors({ force }) : [];
+    const gate = this.canRun({ manual });
+    if (!gate.ok) { this.log('[tick] ' + gate.reason); return { blocked: gate.reason }; }
+    const s = sensors && !this.isSandbox ? await this.runSensors({ force }) : [];
     const crons = this.agentCrons({ force: false });
     const created = this.processTriggers();
     const runs = runQueue ? await this.runQueue({ manual, maxRuns }) : [];
@@ -165,7 +204,11 @@ export class Core {
 
   startLoop(intervalMs = 60_000) {
     const loop = async () => {
-      try { if (this.mode() === 'continuous') await this.tick(); } catch (e) { this.log(`[loop] ${e.message}`); }
+      try {
+        const m = this.modeProvider?.();
+        const auto = m ? m.mode === 'working' && m.autonomy === 'auto' : this.mode() === 'continuous';
+        if (auto && !this.isSandbox) await this.tick();
+      } catch (e) { this.log('[loop] ' + e.message); }
       this.loopTimer = setTimeout(loop, intervalMs);
     };
     this.loopTimer = setTimeout(loop, 1000);
@@ -249,7 +292,7 @@ export class Core {
     });
     const l = limits({ ws: W, agent: null, store: this.store });
     return {
-      workspace: { id: W.id, name: W.name, mode: this.mode(), applyEnabled: !!W.runtime.applyEnabled, stopped: this.isStopped(),
+      workspace: { id: W.id, name: W.name, mode: this.mode(), instance: this.instance, sandbox: this.isSandbox, applyEnabled: !!W.runtime.applyEnabled, stopped: this.isStopped(),
         paused: this.store.getFlag('paused') === true || (this.store.getFlag('pausedUntil') && Date.parse(this.store.getFlag('pausedUntil')) > Date.now()),
         pausedReason: this.store.getFlag('pausedReason') || null, activeHours: isActiveHours(W), maxParallelRuns: this.store.getOverride('runtime.maxParallelRuns') ?? W.runtime.maxParallelRuns ?? 2 },
       models: { default: W.models?.default || W.runtime.defaultModel, byIntent: W.models?.byIntent || {}, escalation: W.models?.escalation || {}, forbidden: W.models?.forbidden ?? ['fable'] },

@@ -13,7 +13,7 @@
   "scripts": {
     "phase0": "node scripts/phase0-smoke.mjs",
     "test:guard": "node --test packages/guard/test/guard.test.mjs",
-    "test": "node --test packages/core/test/core.test.mjs packages/guard/test/guard.test.mjs packages/guard/test/policy-whalemate.test.mjs",
+    "test": "node --test packages/core/test/*.test.mjs packages/guard/test/*.test.mjs",
     "acore": "node packages/cli/src/acore.mjs"
   },
   "license": "UNLICENSED",

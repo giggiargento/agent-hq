@@ -49,7 +49,7 @@ function liveFromEvent(ev) {
  * @param {object} o.task
  * @param {boolean} [o.manual]  manual runs ignore active hours but never budgets
  */
-export async function executeTask({ ws, store, task, log = () => {} }) {
+export async function executeTask({ ws, store, task, log = () => {}, signal }) {
   const agent = ws.agents.find((a) => a.id === task.agentId);
   if (!agent) { store.updateTask(task.id, { status: 'failed', error: `unknown agent ${task.agentId}`, finishedAt: now() }); return { ok: false }; }
 
@@ -72,24 +72,31 @@ export async function executeTask({ ws, store, task, log = () => {} }) {
 
   const runDir = join(ws.runtime.dataDir, 'runs');
   mkdirSync(runDir, { recursive: true });
+  const sandbox = !!ws.sandbox;
   const env = {
     AGENTCORE_WORKSPACE: ws.root, AGENTCORE_DATA_DIR: ws.runtime.dataDir,
     AGENTCORE_AGENT_ID: agent.id, AGENTCORE_TASK_ID: task.id, AGENTCORE_RUN_ID: runId,
+    ...(sandbox ? { AGENTCORE_SANDBOX: '1', AGENTCORE_KNOWLEDGE_ROOT: ws.knowledgeRoot } : {}),
   };
   const mcpConfigPath = join(runDir, `${runId}.mcp.json`);
   writeFileSync(mcpConfigPath, JSON.stringify({ mcpServers: { agentcore: { type: 'stdio', command: process.execPath, args: [MCP_SERVER], env } } }, null, 2));
   const settingsPath = writeRunSettings({ outDir: runDir, name: runId, deny: [...(ws.policy?.guard?.permissionsDeny || []), ...(agent.tools?.deny || [])] });
-  const cwdId = task.cwd || agent.cwd;
-  const cwd = (cwdId && pathById(ws, cwdId)) || ws.root;
-  const addDirs = (agent.readPaths || []).map((id) => pathById(ws, id)).filter(Boolean).filter((p) => p !== cwd);
+  // Sandbox: no corporate repos, no connectors, no shell. Only the agentcore MCP (isolated store + knowledge).
+  const cwdId = sandbox ? null : task.cwd || agent.cwd;
+  const cwd = sandbox ? join(ws.runtime.dataDir, 'workdir') : (cwdId && pathById(ws, cwdId)) || ws.root;
+  mkdirSync(cwd, { recursive: true });
+  const addDirs = sandbox ? [] : (agent.readPaths || []).map((id) => pathById(ws, id)).filter(Boolean).filter((p) => p !== cwd);
+  const skillsOff = new Set((agent.skills || []).filter((s) => store.getOverride(`agent.${agent.id}.skill.${s.name}.enabled`) === false).map((s) => s.name));
+  const effectiveAgent = { ...agent, skills: (agent.skills || []).filter((s) => !skillsOff.has(s.name)) };
 
   log(`[run ${runId}] ${agent.id} · ${task.intent} · model=${model} (${modelSource}) · cwd=${cwd}`);
   let lastLive = '';
   const r = await runClaude({
     bin: claude.path, claudeConfigDir: ws.runtime.claudeConfigDir, cwd, model,
     maxTurns: agent.maxTurns || 30, settingsPath, mcpConfigPath, addDirs,
-    allowedTools: allowedToolsFor(agent), permissionMode: 'dontAsk',
-    appendSystemPrompt: systemPrompt({ ws, agent }), prompt: taskPrompt({ task }), extraEnv: env,
+    allowedTools: sandbox ? ['mcp__agentcore__*', 'ToolSearch'] : allowedToolsFor(effectiveAgent), permissionMode: 'dontAsk',
+    appendSystemPrompt: (sandbox ? '# SANDBOX\nEstás en un entorno de PRUEBA aislado. Todos los datos son ficticios y están rotulados [PRUEBA]. No tenés acceso a sistemas ni datos reales.\n\n' : '') + systemPrompt({ ws, agent: effectiveAgent }),
+    prompt: taskPrompt({ task }), extraEnv: env, signal,
     timeoutMs: Math.min(20, Math.max(5, agent.maxTurns || 30)) * 60_000,
     onEvent: (ev) => {
       const l = liveFromEvent(ev);
@@ -112,6 +119,13 @@ export async function executeTask({ ws, store, task, log = () => {} }) {
 
   const completion = store.getFlag(`completion:${task.id}`);
   let status, output, error = null;
+  if (r.aborted) {
+    // Interrupted by the kill switch: keep everything recorded and requeue on resume.
+    store.updateTask(task.id, { status: 'interrupted', error: 'interrumpida por "Detener ya"', output: { runId, partial: completion?.summary || null } });
+    store.setLive(agent.id, 'waiting', 'interrumpida', task.id);
+    log(`[run ${runId}] interrupted`);
+    return { ok: false, status: 'interrupted', runId, record: rec };
+  }
   if (completion && completion.runId === runId) {
     status = completion.status === 'blocked' ? 'blocked' : completion.status === 'failed' ? 'failed' : 'done';
     output = { summary: completion.summary, outputs: completion.outputs, runId };
