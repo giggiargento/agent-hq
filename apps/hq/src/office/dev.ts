@@ -4,6 +4,20 @@
 import '@fontsource/pixelify-sans';
 import { mountOffice } from './index';
 import type { AgentState, OfficeAgent, OfficeMode } from './contract';
+import { buildWhaleSheet, upscale } from './dev/whaleSheet';
+
+// `?view=whales[&size=64&zoom=4]`: every body color x accessories x key frames, for pixel inspection.
+const params = new URLSearchParams(location.search);
+if (params.get('view') === 'whales') {
+  const S = Number(params.get('size') ?? '') || undefined;
+  const z = Math.max(1, Math.min(8, Number(params.get('zoom') ?? '4') || 4));
+  const cv = upscale(buildWhaleSheet(S), z).toCanvas();
+  cv.id = 'whale-sheet';
+  document.body.style.overflow = 'auto';
+  document.getElementById('office')!.replaceWith(cv);
+  document.getElementById('panel')!.remove();
+  throw new Error('whale sheet view (office not mounted)');
+}
 
 const el = document.getElementById('office')!;
 const log = document.getElementById('log')!;

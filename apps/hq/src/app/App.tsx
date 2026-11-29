@@ -77,7 +77,7 @@ function Shell() {
       <header style={{ position: 'absolute', top: 8, left: 8, right: 8, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start', pointerEvents: 'none', zIndex: 20 }}>
         <div className="px-frame thick" style={{ padding: '6px 14px', pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
           <Icon name="whale" size={30} color="var(--aqua)" accent="var(--pearl)" />
-          <div><div className="h2" style={{ lineHeight: 1 }}>Whalemate Agent HQ</div><div className="label">{snap?.workspace.name || 'conectando…'}</div></div>
+          <div><div className="h2" style={{ lineHeight: 1 }}>Whalemate Agent HQ</div><div className="small mute">{snap?.workspace.name || 'conectando…'}</div></div>
         </div>
         <div style={{ pointerEvents: 'auto' }}>{mode && <ModeSelector mode={mode} act={act} />}</div>
         <div style={{ flex: 1 }} />
@@ -122,9 +122,9 @@ function Shell() {
       {/* ---------- dock ---------- */}
       <nav aria-label="Secciones" className="px-frame thick" style={{ position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 2, padding: '4px 6px' }}>
         {DOCK.map((d) => (
-          <button key={d.id} className={`btn ${section === d.id ? 'on' : 'ghost'}`} onClick={() => { setSection(section === d.id ? null : d.id); setAgentId(null); }} data-tip={d.label} aria-label={d.label} style={{ flexDirection: 'column', gap: 2, padding: '4px 8px', minWidth: 64 }}>
-            <span style={{ position: 'relative' }}><Icon name={d.icon} size={22} />{d.id === 'inbox' && openDecisions > 0 && <span className="badge" style={{ position: 'absolute', top: -8, right: -14 }}>{openDecisions}</span>}</span>
-            <span style={{ fontSize: 12 }}>{d.label}</span>
+          <button key={d.id} className={`btn dock-btn ${section === d.id ? 'on' : 'ghost'}`} onClick={() => { setSection(section === d.id ? null : d.id); setAgentId(null); }} aria-label={d.label}>
+            <span style={{ position: 'relative' }}><Icon name={d.icon} size={24} />{d.id === 'inbox' && openDecisions > 0 && <span className="badge" style={{ position: 'absolute', top: -8, right: -14 }}>{openDecisions}</span>}</span>
+            <span>{d.label}</span>
           </button>
         ))}
       </nav>

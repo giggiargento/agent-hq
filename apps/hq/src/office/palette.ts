@@ -14,6 +14,8 @@ export const P = {
   d0: '#3B2422', d1: '#6B4130', d2: '#A8704A', d3: '#D39A68',
   // Neutrals
   n0: '#14162A', n1: '#2C3150', n2: '#4A5275', n3: '#7A84A8', n4: '#B4BEDC', n5: '#E4ECF7', n6: '#FFFFFF',
+  // Floor (low-contrast tile seams and tile variation)
+  f0: '#424A6C', f1: '#4F587C', f2: '#465079',
   // Reserved body ramp: outline, dark, mid, light, belly
   bOut: '#1B2450', b1: '#3F6FD8', b2: '#6E9BF0', b3: '#A9C6FF', bBelly: '#F2F6FF',
 } as const;

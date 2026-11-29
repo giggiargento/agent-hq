@@ -40,8 +40,10 @@ export function deskFrames(k: number): FrameSpec[] {
     iso.box(0.04, 0.08, 1.96, 0.92, 16, DESK_Z, c('d3'), c('d2'), c('d1'));
     iso.top(0.04, 0.08, 1.96, 0.92, DESK_Z, (u, v, x, y) => {
       if ((0.92 - v) * 16 * k < 1.1 || (1.96 - u) * 16 * k < 1.1) return c('d3');
-      const grain = hash(Math.floor(v * 22), 3) < 0.35 && hash(Math.floor(u * 9 + v * 22), 5) < 0.6;
-      return grain && dither(x, y, 0.5) ? c('d2') : c('d3');
+      // two long planks with a soft seam; a few clean grain streaks
+      if (Math.abs(v - 0.5) * 16 * k < 0.6) return c('d2');
+      const streak = hash(Math.floor(v * 14), 3) < 0.25 && (u * 7 + hash(Math.floor(v * 14), 9) * 3) % 2 < 0.9;
+      return streak ? c('d2') : c('d3');
     });
   }, c('d0')));
 
@@ -56,12 +58,27 @@ export function deskFrames(k: number): FrameSpec[] {
     iso.box(0.2, 0.74, 0.8, 0.86, 12, 25, c('o4'), c('o3'), c('o2'), c('o5'));
   }, c('n0')));
 
+  // Rear backrests (drawn behind a whale that faces the camera): on the -v edge (whale faces SW)
+  // and on the -u edge (whale faces SE).
+  out.push(prop('chair-office-back-n', 1, 1, 30, k, (iso) => {
+    iso.box(0.46, 0.22, 0.54, 0.3, 8, 14, c('n2'), c('n2'), c('n1'));
+    iso.box(0.18, 0.1, 0.82, 0.22, 12, 27, c('o4'), c('o3'), c('o2'), c('o5'));
+    iso.faceV(0.22, 0.24, 0.76, 24, 25, c('o5'));
+  }, c('n0')));
+  out.push(prop('chair-office-back-w', 1, 1, 30, k, (iso) => {
+    iso.box(0.22, 0.46, 0.3, 0.54, 8, 14, c('n2'), c('n2'), c('n1'));
+    iso.box(0.1, 0.18, 0.22, 0.82, 12, 27, c('o4'), c('o3'), c('o2'), c('o5'));
+  }, c('n0')));
+
   for (const state of ['off', 'code', 'chart', 'alert'] as const) {
     out.push(prop(`monitor-${state}`, 1, 1, 50, k, (iso) => {
       const zt = DESK_Z;
       iso.box(0.38, 0.28, 0.64, 0.54, zt, zt + 1, c('n2'), c('n2'), c('n1'));
       iso.box(0.48, 0.36, 0.55, 0.43, zt + 1, zt + 7, c('n2'), c('n2'), c('n1'));
       iso.box(0.1, 0.38, 0.9, 0.47, zt + 6, zt + 25, c('n1'), c('n1'), c('n0'));
+      iso.box(0.22, 0.6, 0.74, 0.74, zt, zt + 1.2, c('n3'), c('n2'), c('n1'), c('n4'));
+      iso.top(0.25, 0.62, 0.71, 0.72, zt + 1.2, (u, v) => ((Math.floor(u * 40) + Math.floor(v * 30)) % 2 ? c('n4') : c('n3')));
+      iso.box(0.8, 0.62, 0.88, 0.72, zt, zt + 1.4, c('n4'), c('n3'), c('n2'));
       const r = rng(state.length * 31 + 7);
       const rows: [number, number, number][] = [];
       for (let i = 0; i < 8; i++) rows.push([0.18 + r() * 0.12, 0.2 + r() * 0.38, Math.floor(r() * 5)]);
@@ -124,6 +141,48 @@ export function deskFrames(k: number): FrameSpec[] {
       pc.line(cx, cy + 2 * k, ex, ey, c('g0'));
     }
   }, c('o1')));
+
+  out.push(prop('deco-papers', 1, 1, 34, k, (iso) => {
+    const zt = DESK_Z;
+    iso.box(0.14, 0.56, 0.46, 0.84, zt, zt + 0.8, c('n6'), c('n5'), c('n4'));
+    iso.top(0.18, 0.6, 0.42, 0.8, zt + 0.8, (u, v) => (Math.floor(v * 40) % 3 === 0 && u < 0.38 ? c('n4') : c('n6')));
+    iso.box(0.2, 0.5, 0.34, 0.62, zt + 0.8, zt + 1.4, c('l0'), c('l1'), c('l2'));
+    // pencil cup
+    iso.box(0.5, 0.6, 0.6, 0.7, zt, zt + 5, c('o4'), c('o5'), c('o3'));
+    iso.box(0.53, 0.63, 0.55, 0.65, zt + 5, zt + 8, c('l1'), c('l1'), c('l2'));
+    iso.box(0.56, 0.62, 0.58, 0.64, zt + 5, zt + 7, c('c1'), c('c1'), c('v2'));
+  }, c('n2')));
+
+  out.push(prop('deco-succulent', 1, 1, 40, k, (iso, pc) => {
+    const zt = DESK_Z;
+    iso.box(0.16, 0.2, 0.32, 0.36, zt, zt + 4, c('c2'), c('n5'), c('n4'), c('n6'));
+    const cx = iso.sx(0.24, 0.28), cy = iso.sy(0.24, 0.28, zt + 5);
+    for (const [dx, dy, r] of [[-2.5, 0, 1.8], [2.5, 0, 1.8], [0, -2.5, 2], [0, 0.5, 2.2]] as const) {
+      pc.ellipse(cx + dx * k, cy + dy * k, r * k, r * k * 0.9, (x, y) => (x < cx + dx * k && y < cy + dy * k ? c('w3') : c('w2')));
+    }
+    pc.set(Math.round(cx), Math.round(cy - 4 * k), c('c1'));
+  }, c('w0')));
+
+  out.push(prop('deco-fishbowl', 1, 1, 44, k, (iso, pc) => {
+    const zt = DESK_Z;
+    const cx = iso.sx(0.32, 0.32), cy = iso.sy(0.32, 0.32, zt + 6);
+    const R = 6 * k;
+    pc.ellipse(cx, cy, R, R * 0.95, (x, y) => (y < cy - R * 0.45 ? c('o7') : (x - cx) * 0.4 + (y - cy) > R * 0.4 ? c('w1') : c('w2')));
+    pc.ellipse(cx, cy - R * 0.5, R * 0.75, R * 0.22, c('w3'));
+    pc.ellipse(cx + 1.5 * k, cy + 1 * k, 1.6 * k, 1 * k, c('l1'));
+    pc.set(Math.round(cx + 3.5 * k), Math.round(cy + 1 * k), c('l2'));
+    pc.set(Math.round(cx - R * 0.55), Math.round(cy - R * 0.15), c('n6'));
+    pc.ellipse(cx - 1 * k, cy + R * 0.7, 2 * k, 0.8 * k, c('c0'));
+  }, c('o3')));
+
+  out.push(prop('deco-plush', 1, 1, 36, k, (iso, pc) => {
+    const zt = DESK_Z;
+    const cx = iso.sx(0.42, 0.66), cy = iso.sy(0.42, 0.66, zt + 3);
+    pc.ellipse(cx, cy, 3.6 * k, 3.2 * k, (x, y) => (y > cy + 0.5 ? c('n6') : x < cx - 1 ? c('o6') : c('o5')));
+    pc.ellipse(cx - 4 * k, cy - 2 * k, 1.4 * k, 1.1 * k, c('o5'));
+    pc.set(Math.round(cx + 1 * k), Math.round(cy - 0.5 * k), c('n0'));
+    pc.set(Math.round(cx + 2.2 * k), Math.round(cy + 0.6 * k), c('c1'));
+  }, c('o3')));
 
   out.push(prop('deco-mug', 1, 1, 34, k, (iso) => {
     const zt = DESK_Z;
@@ -220,11 +279,14 @@ function furniture(): FrameSpec[] {
         const I = -0.5 * nx - 0.65 * ny + 0.57 * nz;
         // seat dent
         const ds = ((px - (cx + 4)) / 10) ** 2 + ((py - (cy - 10)) / 4.5) ** 2;
-        if (ds < 1 && inMain) return ds < 0.5 ? cols[1] : dither(x, y, 0.5) ? cols[1] : cols[0];
-        if (I > 0.62) return cols[0];
-        if (I > 0.48) return dither(x, y, (I - 0.48) / 0.14) ? cols[0] : cols[1];
-        if (I > 0.12) return cols[1];
-        if (I > 0.0) return dither(x, y, I / 0.12) ? cols[1] : cols[2];
+        if (ds < 1 && inMain) return ds < 0.55 ? cols[2] : cols[1];
+        // stitched seam across the bag
+        if (inMain && Math.abs(a + b * 0.35 - 0.05) < 0.035 && b < 0.6) return cols[2];
+        // soft specular highlight
+        const hs = ((px - (cx - 12)) / 4.5) ** 2 + ((py - (cy - 15)) / 2.2) ** 2;
+        if (hs < 1) return c('n5');
+        if (I > 0.6) return cols[0];
+        if (I > 0.08) return cols[1];
         return cols[2];
       });
     }, out_);
@@ -270,12 +332,33 @@ function furniture(): FrameSpec[] {
   out.push(bookshelf('bookshelf-01', 21));
   out.push(bookshelf('bookshelf-02', 57));
 
-  out.push(prop('reading-armchair', 1, 1, 32, k, (iso) => {
-    iso.box(0.18, 0.12, 0.88, 0.88, 0, 4, c('d1'), c('d1'), c('d0'));
-    iso.box(0.12, 0.12, 0.34, 0.88, 4, 28, c('v3'), c('v2'), c('v1'));
-    iso.box(0.18, 0.15, 0.85, 0.85, 4, 12, c('c0'), c('v2'), c('v1'), c('c2'));
-    iso.box(0.3, 0.12, 0.88, 0.27, 4, 18, c('v3'), c('v2'), c('v1'));
-    iso.box(0.3, 0.73, 0.88, 0.88, 4, 18, c('v3'), c('v2'), c('v1'));
+  out.push(prop('reading-armchair', 1, 1, 34, k, (iso, pc) => {
+    // little wooden feet
+    for (const [u, v] of [[0.25, 0.85], [0.85, 0.85], [0.85, 0.25]] as const) iso.box(u - 0.05, v - 0.05, u + 0.05, v + 0.05, 0, 3, c('d2'), c('d1'), c('d0'));
+    const cx = iso.sx(0.5, 0.5), cy = iso.sy(0.5, 0.5);
+    const blobs: [number, number, number, number][] = [
+      [cx - 3, cy - 19, 15, 11], // wide rounded backrest (behind the sitter)
+      [cx + 13, cy - 12, 5, 7],  // far armrest
+      [cx + 2, cy - 8, 15, 6.5], // seat cushion
+      [cx - 12, cy - 7, 5.5, 7], // near armrest
+    ];
+    for (const [bx, by, rx, ry] of blobs) {
+      pc.shade(bx - rx - 1, by - ry - 1, bx + rx + 1, by + ry + 1, (x, y) => {
+        const a = (x + 0.5 - bx) / rx, b = (y + 0.5 - by) / ry;
+        if (a * a + b * b > 1) return 0;
+        const nz = Math.sqrt(Math.max(0, 1 - a * a - b * b));
+        const I = -0.5 * a - 0.65 * b + 0.57 * nz;
+        if (I > 0.82 && b < -0.3) return c('c2');
+        return I > 0.55 ? c('v3') : I > 0.1 ? c('v2') : c('v1');
+      });
+      // soft dark rim where this blob overlaps the previous ones (reads as separate cushions)
+      pc.shade(bx - rx - 1, by - ry - 1, bx + rx + 1, by + ry + 1, (x, y) => {
+        const a = (x + 0.5 - bx) / rx, b = (y + 0.5 - by) / ry, d = a * a + b * b;
+        return d <= 1 && d > 0.8 && b > 0 ? c('v1') : 0;
+      });
+    }
+    // a little cushion
+    pc.ellipse(cx - 1, cy - 14, 4, 3, (x, y) => (x < cx - 2 && y < cy - 14 ? c('l0') : c('l1')));
   }, c('v0')));
 
   out.push(prop('coffee-bar', 1, 3, 24, k, (iso) => {
@@ -283,14 +366,23 @@ function furniture(): FrameSpec[] {
     iso.faceU(0.88, 0.05, 2.95, 0, 20, (v, z) => {
       if (z < 2) return c('d0');
       if (z > 17) return z > 19 ? c('n5') : c('d3');
-      return (v * 4) % 1 < 0.05 ? c('d1') : c('d2');
+      const pv = (v * 3) % 1;
+      if (pv < 0.03) return c('d0');
+      if (pv < 0.07 || z > 15.5 || z < 3.5) return c('d1');
+      return pv < 0.5 && z > 12 ? c('d3') : c('d2');
     });
     iso.faceV(2.95, 0.12, 0.88, 0, 20, (u, z) => (z < 2 ? c('d0') : z > 17 ? c('d2') : c('d1')));
     iso.top(0.12, 0.05, 0.88, 2.95, 20, (u, v, x, y) => {
       if ((0.88 - u) * 16 < 1.1 || (2.95 - v) * 16 < 1.1) return c('n5');
       const vein = Math.abs(Math.sin(u * 9 + v * 3.1) * 0.3 + (v % 0.7) - 0.35) < 0.02;
-      return vein ? c('n5') : hash(x, y) < 0.05 ? c('n3') : c('n4');
+      return vein ? c('n5') : c('n4');
     });
+    // cups on the counter
+    for (const [v, col] of [[0.5, c('c1')], [1.25, c('w2')], [2.1, c('l1')], [2.55, c('n5')]] as const) {
+      iso.box(0.42, v, 0.56, v + 0.14, 20, 25, c('d1'), c('n6'), c('n4'), c('n6'));
+      iso.top(0.44, v + 0.02, 0.54, v + 0.12, 25, c('d0'));
+      iso.faceU(0.56, v + 0.02, v + 0.12, 21.5, 22.5, col);
+    }
   }, c('d0')));
 
   out.push(prop('coffee-shelf', 1, 3, 68, k, (iso) => {
@@ -416,6 +508,30 @@ function coral(pc: PixelCanvas, x: number, y: number, seed: number, cols: [numbe
   for (let i = 0; i < 3; i++) branch(x + (i - 1) * 3 * scale, y, -Math.PI / 2 + (i - 1) * 0.5, 9 * scale, 1.6 * scale, 2);
 }
 
+/** Brain coral mound: shaded dome with meandering grooves. */
+function mound(pc: PixelCanvas, x: number, y: number, rx: number, ry: number, cols: [number, number, number], seed: number): void {
+  pc.shade(x - rx - 1, y - ry * 2 - 1, x + rx + 1, y + 1, (px, py) => {
+    const a = (px + 0.5 - x) / rx, b = (py + 0.5 - y) / (ry * 2);
+    if (b > 0 || a * a + b * b > 1) return 0;
+    const groove = Math.abs(Math.sin(a * 7 + Math.sin(b * 9 + seed) * 1.4)) < 0.22;
+    const lit = a < -0.25 || b < -0.75;
+    return groove ? cols[2] : lit ? cols[1] : cols[0];
+  });
+}
+
+/** Cluster of tube corals with lighter rims. */
+function tubes(pc: PixelCanvas, x: number, y: number, n: number, seed: number, cols: [number, number, number]): void {
+  const r = rng(seed);
+  for (let i = 0; i < n; i++) {
+    const bx = Math.round(x + (i - (n - 1) / 2) * 4 + (r() - 0.5) * 2), h = 8 + Math.floor(r() * 14), w = 2 + (r() < 0.5 ? 1 : 0);
+    pc.rect(bx, y - h, w, h, cols[0]);
+    pc.rect(bx, y - h, 1, h, cols[1]);
+    pc.rect(bx + w - 1, y - h + 2, 1, h - 2, cols[2]);
+    pc.hline(bx - 1, bx + w, y - h, cols[1]);
+    pc.set(bx + Math.floor(w / 2), y - h + 1, cols[2]);
+  }
+}
+
 /** Lights the left edges and shades the right edges of a silhouette (light from the top-left). */
 function rimLight(pc: PixelCanvas, main: number, hi: number, lo: number): void {
   const src = pc.px.slice();
@@ -520,29 +636,43 @@ function plants(): FrameSpec[] {
   out.push(pot('pot-plant-01', false));
   out.push(pot('pot-plant-02', true));
 
-  // Big outside coral clusters (2x2 footprint) framing the diorama.
+  // Big outside coral clusters (3x3 footprint) framing the diorama: lush purple / pink / teal reefs.
   const clusters: [string, number][] = [['coral-cluster-01', 101], ['coral-cluster-02', 202], ['coral-cluster-03', 303]];
   for (const [name, seed] of clusters) {
-    out.push(prop(name, 2, 2, 120, 1, (iso, pc) => {
+    out.push(prop(name, 3, 3, 160, 1, (iso, pc) => {
       const r = rng(seed);
-      const x = iso.sx(1, 1), y = iso.sy(1, 1);
+      const x = iso.sx(1.5, 1.5), y = iso.sy(1.5, 1.5);
       // rocks
       const rocks = new PixelCanvas(pc.w, pc.h);
-      for (let i = 0; i < 4; i++) rocks.ellipse(x + (r() - 0.5) * 50, y - 4 - r() * 10, 12 + r() * 10, 7 + r() * 5, c('n2'));
+      for (let i = 0; i < 6; i++) rocks.ellipse(x + (r() - 0.5) * 80, y - 4 - r() * 14, 14 + r() * 12, 8 + r() * 6, c('n2'));
       rimLight(rocks, c('n2'), c('n3'), c('n1'));
       const sets: [number, number, number][] = [[c('c0'), c('c2'), c('v2')], [c('v3'), c('c0'), c('v2')], [c('w2'), c('w3'), c('w1')]];
       const weed = new PixelCanvas(pc.w, pc.h);
-      seaweed(weed, x - 18 + r() * 10, y - 6, seed, 0, [c('g1'), c('w3'), c('g0')], 4, 70 + r() * 30, seed % 2 === 0);
-      seaweed(weed, x + 20 + r() * 10, y - 4, seed + 1, 1, [c('w2'), c('w3'), c('w1')], 3, 50 + r() * 20, true);
+      seaweed(weed, x - 30 + r() * 10, y - 8, seed, 0, [c('g1'), c('w3'), c('g0')], 5, 100 + r() * 40, seed % 2 === 0);
+      seaweed(weed, x + 26 + r() * 10, y - 6, seed + 1, 1, [c('w2'), c('w3'), c('w1')], 4, 80 + r() * 30, true);
+      seaweed(weed, x - 2, y - 14, seed + 2, 2, [c('v3'), c('c2'), c('v2')], 3, 60 + r() * 30, false);
       pc.blit(weed, 0, 0);
-      for (let i = 0; i < 4; i++) {
-        const set = sets[Math.floor(r() * sets.length)];
+      // tube corals and brain-coral mounds at the back of the cluster
+      const tl = new PixelCanvas(pc.w, pc.h);
+      tubes(tl, x - 10 + r() * 20, y - 12, 5 + Math.floor(r() * 3), seed + 5, seed % 2 ? [c('v2'), c('v3'), c('v1')] : [c('c0'), c('c2'), c('v2')]);
+      tubes(tl, x + 34, y - 6, 3, seed + 6, [c('w1'), c('w3'), c('w0')]);
+      pc.blit(tl, 0, 0);
+      for (let i = 0; i < 10; i++) {
+        const set = sets[i % sets.length];
         const layer = new PixelCanvas(pc.w, pc.h);
-        coral(layer, x + (r() - 0.5) * 56, y - 6 - r() * 8, seed + i * 7, set, 1.3 + r() * 0.5);
+        coral(layer, x + (r() - 0.5) * 90, y - 6 - r() * 14, seed + i * 7, set, 1.6 + r() * 0.8);
         rimLight(layer, set[0], set[1], set[2]);
         pc.blit(layer, 0, 0);
       }
       pc.blit(rocks, 0, 0);
+      mound(pc, x - 30 + r() * 12, y - 2, 12 + r() * 4, 6 + r() * 2, [c('c0'), c('c2'), c('v2')], seed);
+      mound(pc, x + 20 + r() * 10, y + 2, 10 + r() * 3, 5, [c('v2'), c('v3'), c('v1')], seed + 1);
+      mound(pc, x - 4, y + 6, 8, 4, [c('w2'), c('w3'), c('w1')], seed + 2);
+      // glowing anemone tips (warm points against the blues)
+      for (let i = 0; i < 12; i++) {
+        const ax = Math.round(x + (r() - 0.5) * 90), ay = Math.round(y - 4 - r() * 8);
+        pc.set(ax, ay, c('l0')); pc.set(ax, ay + 1, c('l1'));
+      }
     }, c('o0')));
   }
   return out;
@@ -569,7 +699,9 @@ function structure(): FrameSpec[] {
   // Hanging lamp: pivot at the bulb.
   for (let f = 0; f < 2; f++) {
     const pc = new PixelCanvas(20, 58);
-    pc.vline(10, 0, 44, rgba(P.n1));
+    // short cord (the ceiling is not drawn, a long cord reads as a floor-lamp pole)
+    pc.vline(10, 22, 44, rgba(P.n1));
+    pc.set(10, 21, rgba(P.n2));
     pc.poly([5, 46, 15, 46, 18, 53, 2, 53], (x) => (x < 9 ? rgba(P.d3) : x < 13 ? rgba(P.d2) : rgba(P.d1)));
     pc.rect(6, 44, 8, 2, rgba(P.d2));
     pc.hline(2, 17, 53, rgba(P.l2));

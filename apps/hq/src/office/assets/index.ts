@@ -4,7 +4,7 @@
 
 import Phaser from 'phaser';
 import { registerAtlas, registerImage, paletteSwapTexture } from './atlas';
-import { buildWhaleFrames, WHALE_ANIMS, WHALE_ANIM_NAMES, whaleFrame } from './whale';
+import { buildWhaleFrames, WHALE_ANIMS, WHALE_ANIM_NAMES, WHALE_SIZE, whaleFrame } from './whale';
 import { buildAccessoryFrames } from './accessories';
 import { buildPropFrames, deskFrames } from './props';
 import { buildOceanFar, buildRay, buildGlow, buildSeaLifeFrames } from './ocean';
@@ -13,17 +13,17 @@ import { BODY_RAMP, BODY_VARIANTS } from '../palette';
 
 export type BodyVariant = keyof typeof BODY_VARIANTS;
 
-/** Texture key of the whale atlas for a body variant and source size (64 = game, 32/48 = Sprite Lab). */
-export function whaleKey(body: BodyVariant = 'blue', size = 64): string {
-  const base = size === 64 ? 'whale-base' : `whale-base@${size}`;
+/** Texture key of the whale atlas for a body variant and source size (WHALE_SIZE = game, others = Sprite Lab). */
+export function whaleKey(body: BodyVariant = 'blue', size = WHALE_SIZE): string {
+  const base = size === WHALE_SIZE ? 'whale-base' : `whale-base@${size}`;
   return body === 'blue' ? base : `${base}~${body}`;
 }
-export function accessoriesKey(size = 64): string { return size === 64 ? 'accessories' : `accessories@${size}`; }
+export function accessoriesKey(size = WHALE_SIZE): string { return size === WHALE_SIZE ? 'accessories' : `accessories@${size}`; }
 
 export function generateAll(scene: Phaser.Scene): void {
   const t = scene.textures;
-  if (!t.exists('whale-base')) registerAtlas(scene, 'whale-base', buildWhaleFrames(64));
-  if (!t.exists('accessories')) registerAtlas(scene, 'accessories', buildAccessoryFrames(64));
+  if (!t.exists('whale-base')) registerAtlas(scene, 'whale-base', buildWhaleFrames(WHALE_SIZE));
+  if (!t.exists('accessories')) registerAtlas(scene, 'accessories', buildAccessoryFrames(WHALE_SIZE));
   if (!t.exists('props')) registerAtlas(scene, 'props', buildPropFrames());
   if (!t.exists('sealife')) registerAtlas(scene, 'sealife', buildSeaLifeFrames(), 1024);
   if (!t.exists('world-ui')) registerAtlas(scene, 'world-ui', buildUiFrames(), 1024);
@@ -38,12 +38,12 @@ export function generateAll(scene: Phaser.Scene): void {
   }
 }
 
-/** Sprite Lab textures: same generators at 32/48 px (not scaled copies). */
+/** Sprite Lab textures: same generators at 32/48/64 px (not scaled copies); the game size is WHALE_SIZE. */
 export function generateLabSizes(scene: Phaser.Scene): void {
-  for (const S of [32, 48]) {
+  for (const S of [32, 48, 64]) {
     if (!scene.textures.exists(whaleKey('blue', S))) registerAtlas(scene, whaleKey('blue', S), buildWhaleFrames(S));
     if (!scene.textures.exists(accessoriesKey(S))) registerAtlas(scene, accessoriesKey(S), buildAccessoryFrames(S));
-    if (!scene.textures.exists(`props@${S}`)) registerAtlas(scene, `props@${S}`, deskFrames(S / 64));
+    if (S !== 64 && !scene.textures.exists(`props@${S}`)) registerAtlas(scene, `props@${S}`, deskFrames(S / 64));
     ensureWhaleAnims(scene, whaleKey('blue', S));
   }
   ensureWhaleAnims(scene, 'whale-base');

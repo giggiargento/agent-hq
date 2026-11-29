@@ -7,25 +7,29 @@ import type { FrameSpec } from './atlas';
 
 const c = (k: keyof typeof P) => rgba(P[k]);
 
-/** Far ocean: vertical gradient with dithered bands, distant ruins and kelp silhouettes. */
+/** Far ocean: clean wavy depth bands (no dithering), layered ruins, kelp forest silhouettes. */
 export function buildOceanFar(w = 1800, h = 1100): PixelCanvas {
   const pc = new PixelCanvas(w, h);
   const bands = [c('o4'), c('o3'), c('o2'), c('o1'), c('o0')];
   for (let y = 0; y < h; y++) {
-    const t = Math.min(0.999, y / h) * (bands.length - 1);
-    const i = Math.floor(t), f = t - i;
-    for (let x = 0; x < w; x++) pc.px[y * w + x] = dither(x, y, f) ? bands[Math.min(bands.length - 1, i + 1)] : bands[i];
+    for (let x = 0; x < w; x++) {
+      // organic reef-like band edges instead of straight horizons
+      const wave = Math.sin(x * 0.0055 + y * 0.003) * 34 + Math.sin(x * 0.019 + 1.3) * 10 + Math.sin(x * 0.061) * 3;
+      const t = Math.max(0, Math.min(0.999, (y + wave) / h)) * (bands.length - 1);
+      pc.px[y * w + x] = bands[Math.floor(t)];
+    }
   }
   const r = rng(42);
   // caustic speckles near the top
-  for (let i = 0; i < 900; i++) {
-    const x = Math.floor(r() * w), y = Math.floor(r() * h * 0.3);
-    pc.set(x, y, y < h * 0.12 ? c('o5') : c('o4'));
+  for (let i = 0; i < 90; i++) {
+    // soft caustic streaks (short horizontal dashes) near the surface
+    const x = Math.floor(r() * w), y = Math.floor(r() * h * 0.22), len = 3 + Math.floor(r() * 7);
+    pc.hline(x, x + len, y, y < h * 0.1 ? c('o5') : c('o4'));
   }
   // distant ruins: columns and arches, lighter than the deep water (aerial perspective)
   const ruinCol = c('o2'), ruinHi = c('o3');
   const base = Math.floor(h * 0.78);
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 22; i++) {
     const x = Math.floor(r() * w), cw = 10 + Math.floor(r() * 16), ch = 40 + Math.floor(r() * 120);
     const broken = r() < 0.5;
     for (let y = base - ch; y < h; y++) {
@@ -51,7 +55,13 @@ export function buildOceanFar(w = 1800, h = 1100): PixelCanvas {
   for (let i = 0; i < 70; i++) {
     const x = r() * w, len = 40 + r() * 110, ph = r() * 6;
     const y0 = base + 34 + Math.sin(x * 0.006) * 24;
-    for (let t = 0; t < len; t++) pc.set(Math.floor(x + Math.sin(t * 0.06 + ph) * 4), Math.floor(y0 - t), c('o2'));
+    const near = i % 3 === 0, col = near ? c('w0') : c('o2'), thick = near ? 3 : 2;
+    for (let t = 0; t < len; t++) {
+      const kx = Math.floor(x + Math.sin(t * 0.06 + ph) * 4);
+      pc.hline(kx, kx + thick - 1, Math.floor(y0 - t), col);
+      if (near && t % 14 === 7) pc.hline(kx + thick, kx + thick + 3, Math.floor(y0 - t), col);
+      if (near && t % 14 === 0) pc.hline(kx - 3, kx - 1, Math.floor(y0 - t), col);
+    }
   }
   return pc;
 }

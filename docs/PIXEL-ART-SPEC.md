@@ -13,11 +13,13 @@ Herramientas recomendadas: **Aseprite** (sprites y animaciones) y **Tiled** (map
 | Proyección | Isométrica **2:1** (dimétrica de pixel art): las líneas diagonales avanzan 2 px en X por cada 1 px en Y |
 | Tile de piso | **64 × 32 px** (rombo) |
 | Altura de pared | 96 px por encima del borde del tile (3 "pisos" de 32 px) |
-| Celda de personaje | **64 × 64 px** por frame |
-| Tamaño visual de la ballenita | ~40–48 px de alto dentro de la celda |
+| Celda de personaje | **80 × 80 px** por frame (espacio de diseño de 64 unidades × 1,25) |
+| Tamaño visual de la ballenita | ~48 px de alto y ~44 px de ancho (cuerpo), ~58 px con la cola dentro de la celda |
 | Escala de render | Entera, **×1 o ×2** según la ventana (zoom de cámara 1–3). Sin suavizado (`pixelArt: true`) |
 
 > **Decisión de resolución (Fase 2)**: para conservar la riqueza de la referencia (sombreado, brillos, mejillas, accesorios legibles) se adopta **64 × 64 por personaje y tile de 64 × 32**. La app incluye un **Sprite Lab** (Ajustes → Sprite Lab) que muestra la misma ballenita a 32, 48 y 64 px junto a una sección de oficina, para validar antes de producir el set completo. Si se eligiera 48 × 48, todo lo demás de esta especificación se mantiene escalando las medidas por 0,75.
+
+> **Decisión de resolución (iteración de calidad de arte)**: la ballenita pasa a **80 × 80** (el tile del mundo sigue en 64 × 32). Comparando el mismo generador a 64 y 80 px: a 64 los ojos quedan en 3×4 px y los anteojos/antiparras los aplastan; a 80 los ojos son 4×5 con brillo de 1 px, el rubor es un óvalo, los aros de los accesorios conservan la redondez y la cara sigue legible con cualquier accesorio. La ballenita queda un poco más grande respecto de los escritorios, más cerca de la referencia. El Sprite Lab muestra 32 / 48 / 64 (escala de tile equivalente) y 80 (tamaño del juego, junto al tile real 64 × 32). Todas las medidas de diseño se expresan en un espacio de 64 unidades y se rasterizan a 80 px (factor 1,25).
 | Grilla de objetos | Huella (*footprint*) en tiles: 1×1, 2×1, 2×2, 3×2… |
 | Luz | Desde arriba a la izquierda. Caras izquierdas más claras, caras derechas más oscuras, sombra de contacto al pie |
 
@@ -35,6 +37,7 @@ Paleta limitada de 36 colores (archivo fuente: `art/palette/underwater-36.gpl`; 
 | Luz cálida | `#FFE27A` `#FFB347` `#F27A2E` |
 | Madera | `#3B2422` `#6B4130` `#A8704A` `#D39A68` |
 | Neutros | `#14162A` `#2C3150` `#4A5275` `#7A84A8` `#B4BEDC` `#E4ECF7` `#FFFFFF` |
+| Piso (bajo contraste) | `#424A6C` (junta de 1 px) `#4F587C` `#465079` (variación suave por baldosa) |
 | **Rampa de cuerpo** (reservada) | `#1B2450` (contorno) `#3F6FD8` `#6E9BF0` `#A9C6FF` · panza `#F2F6FF` |
 
 - **Contorno**: los personajes llevan contorno de color oscuro de su rampa (no negro puro). Los objetos usan contorno selectivo.
@@ -61,7 +64,7 @@ Paleta limitada de 36 colores (archivo fuente: `art/palette/underwater-36.gpl`; 
 
 | Tipo | Anclaje (pivot) |
 |---|---|
-| Personaje | **Pie, centrado**: píxel (32, 58) de la celda de 64×64. Es el punto que toca el piso y define el y-sort |
+| Personaje | **Pie, centrado**: píxel (40, 72) de la celda de 80×80 (punto de diseño 32, 58). Es el punto que toca el piso y define el y-sort |
 | Objeto | **Vértice inferior del rombo de su huella** (punto más bajo en pantalla) |
 | Tile de piso | Vértice superior del rombo (convención de Tiled) |
 | Globo / nombre | 8 px por encima del punto `head` del personaje |
@@ -84,21 +87,25 @@ Direcciones isométricas: **SE, SW, NE, NW**. Se dibujan **SE y NE**; SW y NW se
 
 | Animación | Frames | FPS | Loop | Direcciones | Uso (estado del motor) |
 |---|---|---|---|---|---|
-| `idle` | 4 | 4 | sí | SE, NE | idle |
-| `walk` | 6 | 8 | sí | SE, NE | desplazamiento |
+| `idle` | 8 | 5 | sí | SE, NE | idle (respiración + parpadeo + vaivén de cola) |
+| `walk` | 6 | 10 | sí | SE, NE | desplazamiento (saltitos con squash & stretch) |
 | `sit` | 3 | 8 | no | SE, NE | transición a sentarse |
-| `type` | 4 | 8 | sí | NE (frente al monitor) | working |
-| `think` | 4 | 4 | sí | NE | thinking |
+| `type` | 4 | 10 | sí | SE (hacia la cámara, detrás del escritorio), NE | working (toques de aleta) |
+| `think` | 6 | 4 | sí | SE, NE | thinking (inclina la cabeza, mira arriba, aleta al mentón) |
 | `talk` | 4 | 6 | sí | SE, NE | collaborating |
-| `wait` | 2 | 2 | sí | NE | waiting |
+| `wait` | 4 | 4 | sí | SE, NE | waiting (golpecitos de cola) |
 | `raise_fin` | 4 | 6 | sí | SE | needs_approval |
-| `celebrate` | 6 | 10 | no → idle | SE | completed |
+| `celebrate` | 8 | 12 | no → idle | SE | completed (anticipación, salto, aterrizaje, destellos) |
 | `sad` | 2 | 3 | sí | SE | error |
 | `sleep` | 4 | 2 | sí | SE (en puf) | Rest |
-| `read` | 4 | 4 | sí | NE | biblioteca (idle) |
+| `read` | 4 | 4 | sí | SE, NE | biblioteca (idle) |
 | `sip` | 4 | 4 | sí | SE | café (idle) |
 
-Total de la base: **≈ 80 frames** (con 2 direcciones dibujadas).
+Total de la base: **100 frames** (con 2 direcciones dibujadas).
+
+**Escritorios**: la ballenita se sienta **detrás** del escritorio mirando a la cámara (SW = espejo de SE); el monitor está sobre la mitad izquierda del escritorio, la silla queda detrás de la ballenita (respaldo trasero `chair-office-back-n`, o `chair-office-back-w` en la consola de operaciones, donde el Orchestrator mira al SE). El respaldo nunca tapa la cara. `sleep` incluye las "z" flotantes dentro del frame.
+
+**Anclajes de accesorios (celda 80×80, frame de reposo)**: `head` = cima de la cúpula, ≈ (41, 26) en SE y (39, 26) en NE; `eyes` = punto medio entre los ojos, ≈ (51, 46) en SE; `fin` = punta de la aleta cercana (varía por frame). Los accesorios de cabeza se apoyan sobre la cúpula por encima de la línea de los ojos y las lentes de anteojos/antiparras son transparentes: nunca tapan ojos ni rubor.
 
 **Expresiones** (opcional, capa `face`): `neutral`, `happy`, `focused`, `worried`, `sleepy`. Se combinan con cualquier animación.
 

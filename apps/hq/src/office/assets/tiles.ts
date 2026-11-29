@@ -15,7 +15,7 @@ const DARKER = new Map<number, number>();
 ([
   ['n6', 'n5'], ['n5', 'n4'], ['n4', 'n3'], ['n3', 'n2'], ['n2', 'n1'], ['n1', 'n0'], ['d3', 'd2'], ['d2', 'd1'], ['d1', 'd0'],
   ['v3', 'v2'], ['v2', 'v1'], ['v1', 'v0'], ['c0', 'v2'], ['w2', 'w1'], ['w1', 'w0'], ['w0', 'o1'], ['o3', 'o2'], ['o2', 'o1'],
-  ['o4', 'o3'], ['o1', 'o0'], ['c1', 'v2'], ['l0', 'l1'], ['l1', 'l2'],
+  ['o4', 'o3'], ['o1', 'o0'], ['c1', 'v2'], ['l0', 'l1'], ['l1', 'l2'], ['f0', 'n1'], ['f1', 'f0'], ['f2', 'f0'],
 ] as const).forEach(([a, b]) => DARKER.set(c(a), c(b)));
 export function darker(col: number): number { return DARKER.get(col) ?? col; }
 
@@ -43,8 +43,8 @@ function floorPixel(u: number, v: number, x: number, y: number, k: number, kindA
       else if (fp < 8 * px) col = c('d3');
       else {
         const n = hash(Math.floor(u * 40), plank);
-        col = n < 0.12 ? c('d1') : c('d2');
-        if (hash(x, y) < 0.05) col = c('d3');
+        col = n < 0.1 ? c('d1') : c('d2');
+        if (fp > 0.8 && n > 0.6) col = c('d1');
       }
       break;
     }
@@ -67,26 +67,22 @@ function floorPixel(u: number, v: number, x: number, y: number, k: number, kindA
         col = e < 0.05 ? pat : e < 0.09 ? hi : pat;
       } else if (d < 0.07) col = hi;
       else if (Math.abs(d - 0.28) < 0.035) col = pat;
-      else col = dither(x, y, 0.08) ? pat : base;
+      else col = base;
       break;
     }
     default: {
-      // Blue-grey stone tiles with light grout and a top-left bevel.
-      if (fu < px || fv < px) col = c('n3');
-      else if (fu > 1 - 1.5 * px || fv > 1 - 1.5 * px) col = c('n1');
+      // Blue-grey stone tiles: 1px low-contrast seam, gentle per-tile tone variation, rare soft glint.
+      const variant = hash(gx * 7 + 3, gy * 13 + 1);
+      if (fu < px || fv < px) col = c('f0');
       else {
-        const variant = hash(gx * 7 + 3, gy * 13 + 1);
-        const nz = hash(x, y);
-        col = variant < 0.33 ? c('o3') : c('n2');
-        if (variant >= 0.33 && nz < 0.06) col = c('o3');
-        else if (nz > 0.965) col = c('n3');
-        else if (variant < 0.33 && nz < 0.05) col = c('n2');
+        col = variant < 0.18 ? c('f1') : variant > 0.86 ? c('f2') : c('n2');
+        if (variant > 0.93 && Math.abs(fu - fv) < px * 1.2 && fu > 0.2 && fu < 0.34) col = c('f1');
       }
     }
   }
   // Ambient occlusion along the back walls.
   const ao = Math.min(u, v);
-  if (ao < 0.45 && dither(x, y, (1 - ao / 0.45) * 0.75)) col = darker(col);
+  if (ao < 0.16) col = darker(col);
   return col;
 }
 
@@ -133,8 +129,8 @@ function hull(a: number, z: number, x: number, y: number, slab: number, k: numbe
   const rivet = Math.abs(z + 9) < 0.8 && (a * 32 * k) % 16 < 1.1;
   if (rivet) return lit ? c('n3') : c('n2');
   let col = lit ? c('o2') : c('o1');
-  if (depth > 0.55 && dither(x, y, (depth - 0.55) * 2)) col = darker(col);
-  if (depth > 0.85 && dither(x, y, (depth - 0.85) * 5)) col = c('o0');
+  if (depth > 0.6) col = darker(col);
+  if (depth > 0.88) col = c('o0');
   return col;
 }
 
@@ -144,8 +140,8 @@ interface WallShape { s0: number; s1: number; sc: number; halfW: number; archH: 
 
 function shapeOf(f: WallFeature, wallH: number): WallShape {
   const s0 = f.from * 32, s1 = f.to * 32, halfW = (s1 - s0) / 2;
-  const z0 = 14, z1 = wallH - 7;
-  const archH = Math.min(halfW * 0.55, 26);
+  const z0 = 25, z1 = wallH - 4;
+  const archH = Math.min(halfW * 0.62, 36);
   return { s0, s1, sc: (s0 + s1) / 2, halfW, archH, zc: z1 - archH, z0, z1 };
 }
 
@@ -154,6 +150,45 @@ function inArch(sh: WallShape, s: number, z: number, inset: number): boolean {
   if (z <= sh.zc) return true;
   const a = (s - sh.sc) / (sh.halfW - inset), b = (z - sh.zc) / (sh.archH - inset);
   return a * a + b * b <= 1;
+}
+
+/**
+ * Painted ocean seen through a window (semi-transparent so the live ocean layer and fish still show
+ * through): light-to-deep bands, god rays, sunken ruins, kelp, seabed and a few tiny fish.
+ */
+function glassView(sh: WallShape, s: number, z: number): number {
+  const ws = s - sh.s0, wz = z - sh.z0, H = sh.z1 - sh.z0, W = sh.s1 - sh.s0;
+  const t = wz / H, seed = Math.floor(sh.s0);
+  const wave = Math.sin(ws * 0.09 + seed) * 2;
+  // seabed
+  const bed = 5 + Math.sin(ws * 0.12 + seed) * 2 + Math.sin(ws * 0.31) * 1;
+  if (wz < bed) return rgba(P.o1, 235);
+  // kelp strands
+  for (let i = 0; i < 4; i++) {
+    const kx = (hash(seed, i) * W) | 0, kh = H * (0.25 + hash(seed + 3, i) * 0.35);
+    const sway = Math.sin(wz * 0.18 + i) * 1.5;
+    if (wz < kh && Math.abs(ws - kx - sway) < 1.3) return rgba(i % 2 ? P.w0 : P.g0, 240);
+    if (wz < kh - 3 && (Math.floor(wz) % 7 === 3) && ws - kx - sway > 0 && ws - kx - sway < 4) return rgba(P.w0, 240);
+  }
+  // ruins: two columns and an arch
+  for (let i = 0; i < 2; i++) {
+    const rx = W * (0.2 + 0.55 * i + (hash(seed, 9 + i) - 0.5) * 0.15), rw = 4, rh = H * (0.28 + 0.12 * i);
+    if (ws > rx && ws < rx + rw && wz < rh) return rgba(ws < rx + 1.2 ? P.o3 : P.o2, 225);
+    if (ws > rx - 1.5 && ws < rx + rw + 1.5 && wz >= rh && wz < rh + 2) return rgba(P.o3, 225);
+  }
+  // small fish school
+  const fy = H * 0.62 + Math.sin(seed) * 6;
+  for (let i = 0; i < 5; i++) {
+    const fx = W * (0.3 + hash(seed, 20 + i) * 0.4), fz = fy + (hash(seed, 30 + i) - 0.5) * 10;
+    if (Math.abs(ws - fx) < 1.6 && Math.abs(wz - fz) < 0.6) return rgba(i % 2 ? P.l1 : P.w3, 230);
+  }
+  // god rays
+  if (t > 0.25 && ((ws + wz * 0.55 + seed) % 38) < 5) return rgba(t > 0.6 ? P.o7 : P.o6, 70 + t * 60);
+  const tw = t + wave / H;
+  if (tw > 0.8) return rgba(P.o6, 170);
+  if (tw > 0.56) return rgba(P.o5, 165);
+  if (tw > 0.3) return rgba(P.o4, 170);
+  return rgba(P.o3, 190);
 }
 
 /** Wall pixel at (s along the wall in px, z height). Returns 0 for glass (transparent). */
@@ -168,15 +203,19 @@ function wallPixel(s: number, z: number, x: number, y: number, wallH: number, li
           return L('n2', 'n1');
         }
         // mullions + transom
-        if (Math.abs(s - sh.sc) < 1.5) return L('n2', 'n1');
-        if (sh.halfW > 50 && (Math.abs(s - (sh.sc - sh.halfW / 2)) < 1 || Math.abs(s - (sh.sc + sh.halfW / 2)) < 1)) return L('n2', 'n1');
-        if (z > 49 && z < 52) return L('n2', 'n1');
+        if (Math.abs(s - sh.sc) < 1.5) return L('n3', 'n2');
+        if (sh.halfW > 40 && (Math.abs(s - (sh.sc - sh.halfW / 2)) < 1 || Math.abs(s - (sh.sc + sh.halfW / 2)) < 1)) return L('n2', 'n1');
+        if ((z > 48 && z < 50.5) || (z > sh.zc - 1.2 && z < sh.zc + 1)) return L('n2', 'n1');
+        if (z > sh.zc + 1) {
+          const ang = Math.atan2(z - sh.zc, s - sh.sc) * 180 / Math.PI;
+          if (Math.abs(ang - 45) < 2.2 || Math.abs(ang - 135) < 2.2) return L('n2', 'n1');
+        }
         // glass glints
         const g = s - sh.s0 + (z - sh.z0) * 0.9;
-        if ((g > 14 && g < 15.6) || (g > 19 && g < 19.9)) return z < 46 ? c('o7') : 0;
-        return 0;
+        if ((g > 14 && g < 15.6) || (g > 19 && g < 19.9)) return z < 46 ? c('o7') : glassView(sh, s, z);
+        return glassView(sh, s, z);
       }
-      if (z > sh.z0 - 4 && z <= sh.z0 && s > sh.s0 - 3 && s < sh.s1 + 3) return z > sh.z0 - 1.5 ? c('d3') : L('d2', 'd1');
+      if (z > sh.z0 - 4 && z <= sh.z0 && s > sh.s0 - 4 && s < sh.s1 + 4) return z > sh.z0 - 1.5 ? c('d3') : L('d2', 'd1');
     } else if (f.kind === 'porthole') {
       const zc = 58, r = Math.min(sh.halfW - 2, 18);
       const d = Math.hypot(s - sh.sc, z - zc);
@@ -205,10 +244,7 @@ function wallPixel(s: number, z: number, x: number, y: number, wallH: number, li
   const ss = s % 32;
   if (ss < 1) return c('n1');
   if (ss < 2.2) return L('o4', 'o3');
-  let col = L('o3', 'o2');
-  if (z > 70 && dither(x, y, (z - 70) / 40)) col = L('o2', 'o1');
-  if (hash(x, y) < 0.03) col = darker(col);
-  return col;
+  return z > 80 ? L('o2', 'o1') : L('o3', 'o2');
 }
 
 export interface WallsBuild { right: CanvasAt; left: CanvasAt }

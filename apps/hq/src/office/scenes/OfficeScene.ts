@@ -151,6 +151,106 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
 
   // ---------------------------------------------------------------- room construction
 
+  private readonly labelOrder: Whale[] = [];
+
+
+  /**
+   * Keeps every name tag and bubble readable: bubbles of whales further back are lifted above the
+   * bubbles in front, and name tags are pushed just below any bubble, badge or tag they would overlap.
+   * Runs every frame without allocations (reused array, insertion sort).
+   */
+  private layoutLabels(): void {
+    const o = this.labelOrder;
+    o.length = 0;
+    for (const w of this.whales.values()) {
+      let i = o.length;
+      o.push(w);
+      while (i > 0 && o[i - 1].feetY > w.feetY) { o[i] = o[i - 1]; i--; }
+      o[i] = w;
+    }
+    const n = o.length;
+    // bubbles: front-most first (largest feetY), the ones behind move up
+    for (let i = n - 1; i >= 0; i--) {
+      const a = o[i];
+      a.bubbleLift = 0;
+      if (!a.hasBubble()) continue;
+      for (let pass = 0; pass < 3; pass++) {
+        let moved = false;
+        for (let j = n - 1; j > i; j--) {
+          const b = o[j];
+          if (!b.hasBubble()) continue;
+          const ay1 = a.bubbleY1() - a.bubbleLift, by1 = b.bubbleY1() - b.bubbleLift;
+          if (hit(a.bubbleX0(), ay1 - a.bubbleH(), a.bubbleW(), a.bubbleH(), b.bubbleX0(), by1 - b.bubbleH(), b.bubbleW(), b.bubbleH())) {
+            a.bubbleLift = Math.min(40, a.bubbleY1() - (by1 - b.bubbleH()) + 1);
+            moved = true;
+          }
+        }
+        if (!moved) break;
+      }
+    }
+    // tags: back-most first, pushed below whatever they collide with
+    for (let i = 0; i < n; i++) {
+      const a = o[i];
+      a.tagDrop = 0;
+      for (let pass = 0; pass < 3; pass++) {
+        let moved = false;
+        const tx = a.tagX0(), ty = a.tagY0() + a.tagDrop, tw = a.tagW(), th = a.tagH();
+        for (let j = 0; j < n; j++) {
+          const b = o[j];
+          if (b === a) continue;
+          let bottom = -Infinity;
+          if (b.hasBubble()) {
+            const by1 = b.bubbleY1() - b.bubbleLift;
+            if (hit(tx, ty, tw, th, b.bubbleX0(), by1 - b.bubbleH(), b.bubbleW(), b.bubbleH())) bottom = by1;
+          }
+          if (b.hasBadge()) {
+            const s = b.badgeBox();
+            if (hit(tx, ty, tw, th, b.badgeX() - s / 2, b.badgeY1() - s, s, s)) bottom = Math.max(bottom, b.badgeY1());
+          }
+          if (j < i && hit(tx, ty, tw, th, b.tagX0(), b.tagY0() + b.tagDrop, b.tagW(), b.tagH())) bottom = Math.max(bottom, b.tagY0() + b.tagDrop + b.tagH());
+          if (bottom > -Infinity) { a.tagDrop = Math.min(30, bottom + 1 - a.tagY0()); moved = true; break; }
+        }
+        if (!moved) break;
+      }
+    }
+  }
+
+  /** Warm string-light garlands sagging along the top of both back walls (static art + glows). */
+  private addStringLights(): void {
+    const L = this.built.layout;
+    if (!this.textures.exists('bulb')) {
+      const pc = new PixelCanvas(3, 5);
+      const cap = rgba(P.n2), b0 = rgba(P.l0), b1 = rgba(P.l1), hi = rgba(P.n6);
+      pc.set(1, 0, cap); pc.rect(0, 1, 3, 3, b0); pc.set(1, 4, b1); pc.set(2, 3, b1); pc.set(0, 1, hi);
+      this.textures.addCanvas('bulb', pc.toCanvas());
+    }
+    const wire = this.add.graphics();
+    this.wallsBack.add(wire);
+    wire.lineStyle(1, 0x2c3150, 1);
+    const z0 = L.wallHeight - 5, span = 2, sag = 7;
+    const runs: [(t: number) => [number, number], number][] = [
+      [(t) => [isoX(t, 0.02), isoY(t, 0.02)], L.cols],
+      [(t) => [isoX(0.02, t), isoY(0.02, t)], L.rows],
+    ];
+    for (const [at, len] of runs) {
+      let first = true;
+      const steps = Math.floor((len - 0.6) / 0.125);
+      for (let i = 0; i <= steps; i++) {
+        const t = 0.3 + i * 0.125;
+        const f = ((i * 0.125) % span) / span;
+        const [x, y] = at(t);
+        const yy = y - z0 + Math.sin(f * Math.PI) * sag;
+        if (first) { wire.beginPath(); wire.moveTo(x, yy); first = false; } else wire.lineTo(x, yy);
+        if (i % 4 === 2) {
+          const bulb = this.add.image(Math.round(x), Math.round(yy) + 3, 'bulb');
+          this.wallsBack.add(bulb);
+          this.lighting.addBulb(bulb.x, bulb.y + 1);
+        }
+      }
+      wire.strokePath();
+    }
+  }
+
   private addCanvasImage(layer: Phaser.GameObjects.Layer, key: string, ca: CanvasAt, x = 0, y = 0): Phaser.GameObjects.Image {
     if (this.textures.exists(key)) this.textures.remove(key);
     this.textures.addCanvas(key, ca.pc.toCanvas());
@@ -208,7 +308,8 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
 
     // outside coral clusters
     for (const o of L.outside) {
-      const img = this.add.image(isoX(o.gx + 2, o.gy + 2), isoY(o.gx + 2, o.gy + 2), 'props', o.sprite);
+      // clusters have a 3x3 footprint, centered where the old 2x2 ones were
+      const img = this.add.image(isoX(o.gx + 2.5, o.gy + 2.5), isoY(o.gx + 2.5, o.gy + 2.5), 'props', o.sprite);
       if (o.layer === 'back') { img.setDepth(5); this.ocean.add(img); }
       else { img.setDepth(100 + img.y); this.wallsFront.add(img); this.railings.push({ img, x: img.x, y: img.y }); }
     }
@@ -223,6 +324,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     if (!this.anims.exists('lamp-flicker')) {
       this.anims.create({ key: 'lamp-flicker', frames: [{ key: 'props', frame: 'lamp-hanging/0', duration: 4200 }, { key: 'props', frame: 'lamp-hanging/1', duration: 90 }, { key: 'props', frame: 'lamp-hanging/0', duration: 1600 }, { key: 'props', frame: 'lamp-hanging/1', duration: 70 }], repeat: -1 });
     }
+    this.addStringLights();
     // hanging signs
     for (const s of L.hangingSigns) {
       const img = this.add.image(isoX(s.gx, s.gy), isoY(s.gx, s.gy) - s.z, 'props', s.sprite);
@@ -265,7 +367,9 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
       img.setDepth(rowDepth(p.gx + p.gy) + bias);
       imgs.push(img);
       if (p.sprite === 'chair-office') {
-        const back = this.add.image(x, y, 'props', 'chair-office-back').setDepth(rowDepth(p.gx + p.gy) + 3);
+        const rear = p.chairBack === 'rear-n' || p.chairBack === 'rear-w';
+        const frame = p.chairBack === 'rear-n' ? 'chair-office-back-n' : p.chairBack === 'rear-w' ? 'chair-office-back-w' : 'chair-office-back';
+        const back = this.add.image(x, y, 'props', frame).setDepth(rowDepth(p.gx + p.gy) + (rear ? -4 : 3));
         imgs.push(back);
       }
     } else {
@@ -768,6 +872,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   update(_time: number, deltaMs: number): void {
     const dt = Math.min(0.1, deltaMs / 1000), now = this.time.now;
     for (const w of this.whales.values()) w.update(dt, now);
+    this.layoutLabels();
     this.updateAmbient(dt, now);
     this.lighting.update(dt, now, this.reducedMotion);
     // expire collaboration overrides
@@ -789,4 +894,9 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
       }
     }
   }
+}
+
+/** Axis-aligned box overlap (label layout). */
+function hit(ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): boolean {
+  return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
 }

@@ -27,6 +27,7 @@ export class Lighting {
   private readonly lampGlows: Phaser.GameObjects.Image[] = [];
   private readonly floorGlows: Phaser.GameObjects.Image[] = [];
   private readonly screenGlows = new Map<string, Phaser.GameObjects.Image>();
+  private readonly bulbGlows: Phaser.GameObjects.Image[] = [];
   private mode: OfficeMode = 'working';
   private from: ModeLook = LOOKS.working;
   private cur: ModeLook = { ...LOOKS.working };
@@ -46,6 +47,14 @@ export class Lighting {
     const f = this.scene.add.image(x, floorY, 'glow-floor').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb347).setScale(1.7);
     this.layer.add([f, g]);
     this.lampGlows.push(g); this.floorGlows.push(f);
+  }
+
+  /** Tiny warm glow of a string-light bulb (follows the lamp intensity, twinkles softly). */
+  addBulb(x: number, y: number, tint = 0xffd27a): void {
+    const g = this.scene.add.image(x, y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setScale(0.16);
+    g.setData('ph', this.bulbGlows.length * 1.7);
+    this.layer.add(g);
+    this.bulbGlows.push(g);
   }
 
   /** Small soft glow in front of a monitor/screen. */
@@ -91,6 +100,11 @@ export class Lighting {
       this.floorGlows[i].setAlpha(this.cur.floor);
     }
     for (const g of this.screenGlows.values()) g.setAlpha(g.getData('on') ? this.cur.screens : 0);
+    for (let i = 0; i < this.bulbGlows.length; i++) {
+      const g = this.bulbGlows[i];
+      const tw = reducedMotion ? 0 : Math.sin(now / 700 + (g.getData('ph') as number)) * 0.12;
+      g.setAlpha(Math.max(0, Math.min(1, this.cur.lamp * 0.9 + tw)));
+    }
     const em = this.mode === 'stopped' ? (reducedMotion ? 0.1 : 0.06 + (Math.sin(now / 420) * 0.5 + 0.5) * 0.12) : 0;
     this.emergency.setAlpha(em);
   }

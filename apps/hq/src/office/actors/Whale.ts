@@ -114,7 +114,7 @@ export class Whale {
     host.ui.add([this.tag, this.bubbleImg, this.badge, this.pauseIcon, this.arrow]);
 
     this.body.setInteractive({
-      hitArea: new Phaser.Geom.Rectangle(12, 14, 40, 46),
+      hitArea: new Phaser.Geom.Rectangle(14, 20, 52, 54), // 80x80 frame: body + tail
       hitAreaCallback: Phaser.Geom.Rectangle.Contains,
       cursor: 'pointer',
     });
@@ -128,6 +128,25 @@ export class Whale {
   }
 
   get id(): string { return this.agent.id; }
+
+  // ---- label layout (driven by the scene so neighbours' tags and bubbles never overlap) ----
+  /** px the name tag is pushed down / the bubble is pushed up to avoid neighbours. */
+  tagDrop = 0;
+  bubbleLift = 0;
+  /** Unshifted label boxes in world px. */
+  tagX0(): number { return this.feetX - this.tag.width / 2; }
+  tagY0(): number { return this.feetY + 6; }
+  tagW(): number { return this.tag.width; }
+  tagH(): number { return this.tag.height; }
+  hasBubble(): boolean { return this.bubbleKey !== '' && !this.host.frozen; }
+  bubbleX0(): number { return this.feetX + 4 - 9.5; }
+  bubbleY1(): number { return this.feetY - Math.round(this.lift) - 58; }
+  bubbleW(): number { return this.bubbleImg.width; }
+  bubbleH(): number { return this.bubbleImg.height; }
+  hasBadge(): boolean { return this.badge.visible; }
+  badgeBox(): number { return this.badge.width; }
+  badgeY1(): number { return this.badge.y; }
+  badgeX(): number { return this.badge.x; }
 
   setAgent(agent: OfficeAgent): void {
     this.agent = agent;
@@ -209,7 +228,7 @@ export class Whale {
     let anim = act.anim;
     if (!spot) { spot = h.deskSpot(this.agent.id); anim = 'idle'; }
     this.forcedFin = anim === 'sip' ? 'mug' : anim === 'read' ? 'book' : null;
-    const face: Facing = act.kind === 'desk' ? 'ne' : spot?.face ?? 'se';
+    const face: Facing = spot?.face ?? (act.kind === 'desk' ? 'sw' : 'se');
     this.goTo(spot, spot ? [spot.gx, spot.gy] : h.randomWalkCell(), anim, face);
   }
 
@@ -358,7 +377,7 @@ export class Whale {
     this.hoverRing.setVisible(this.hovered && !this.selected);
     this.arrow.setVisible(this.selected);
     if (this.selected) {
-      const top = this.bubbleImg.visible ? this.bubbleImg.y - 26 : this.feetY - Math.round(this.lift) - 50;
+      const top = this.bubbleImg.visible ? this.bubbleImg.y - 26 : this.feetY - Math.round(this.lift) - 62;
       this.arrow.setPosition(this.feetX, top + (h.reducedMotion ? 0 : Math.round(Math.sin(now / 220) * 2)));
     }
   }
@@ -403,10 +422,10 @@ export class Whale {
     }
     this.ring.setPosition(fx, fy);
     this.hoverRing.setPosition(fx, fy);
-    this.tag.setPosition(fx, fy + 6);
-    const headY = fy - lift - 46;
-    this.bubbleImg.setPosition(fx + 4, headY - 2);
-    this.badge.setPosition(fx + 14, headY + 8);
+    this.tag.setPosition(fx, fy + 6 + this.tagDrop);
+    const headY = fy - lift - 56;
+    this.bubbleImg.setPosition(fx + 4, headY - 2 - this.bubbleLift);
+    this.badge.setPosition(fx + 18, headY + 8);
     this.pauseIcon.setPosition(fx, headY - 2);
   }
 

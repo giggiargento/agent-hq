@@ -32,3 +32,13 @@ Primera versión utilizable de **Whalemate Agent HQ**: aplicación 100 % pixel a
 - Zoom inicial ×1 en pantallas de ~1600 px (rueda o +/− para acercar).
 - Sin transición `sit`, expresiones ni accesorios de espalda; la pantalla Mission Log es decorativa; desde el 9.º agente no hay escritorio asignado.
 - El bundle de la app pesa ~1,8 MB (Phaser incluido); carga local, sin impacto en red.
+
+## Iteración artística (2026-11-29, tarde)
+Proceso iterativo de render → captura → comparación con la referencia → corrección (9 rondas), sin assets externos. Capturas en [docs/art/](art/).
+- **Ballenitas**: generador reescrito. Silueta de "poroto" orgánica, pancita crema, ojitos con brillo, rubor, aletas redondeadas, cola reconocible, sombreado limpio de 3–4 tonos con brillo y luz de borde, contorno selectivo. Animaciones con personalidad (respiración, parpadeo, saltitos con squash & stretch, festejo con chispas, sueño con z). Accesorios rehechos sin tapar la cara.
+- **Resolución**: celda de personaje **80×80** (tile 64×32). A 64 px los ojos y anteojos perdían legibilidad; el Sprite Lab compara 32/48/64/80.
+- **Escritorios**: las ballenitas trabajan **mirando a cámara** detrás del escritorio; respaldo detrás; monitor, teclado, libros, tazas, plantas y objetos distintos en cada puesto.
+- **Entorno**: sin dithering ni ruido; piso con juntas suaves; ventanales grandes con océano en capas; guirnaldas de luces y lámparas cálidas; muebles más orgánicos (pufs, sillón, barra de café con tazas); corales exteriores grandes y variados.
+- **Interfaz**: Pixel UI Kit v2 (unidad de 2 px, bordes y biseles refinados, sombras que siguen la forma, títulos crema, banners con acento lateral, etiquetas legibles sin mayúsculas diminutas).
+
+Pendiente visual: el resplandor de alguna lámpara lava un poco a la ballenita de abajo; los globos quedan algo altos sobre las ballenitas sentadas; el sillón todavía es algo abstracto; faltan carteles de pared con checks como en la referencia.

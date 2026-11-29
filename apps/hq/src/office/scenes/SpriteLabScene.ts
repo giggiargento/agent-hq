@@ -1,6 +1,6 @@
-// Sprite Lab: the same whale (idle, walk, type + headset/glasses) generated at 32, 48 and 64 px source
-// resolution, each beside a desk and floor section at the matching tile scale (32x16, 48x24, 64x32),
-// all displayed at the same on-screen size (x6, x4, x3) so the art direction can be compared.
+// Sprite Lab: the same whale (idle, walk, type + headset/glasses) generated at 32, 48, 64 and 80 px source
+// resolution. 32/48/64 sit beside a desk and floor section at the matching tile scale (32x16, 48x24, 64x32)
+// shown at equal size (x6, x4, x3); 80 is the game size, shown x3 next to the real 64x32 world tile.
 
 import Phaser from 'phaser';
 import { generateLabSizes, whaleKey, accessoriesKey, animKey } from '../assets/index';
@@ -34,20 +34,21 @@ export class SpriteLabScene extends Phaser.Scene {
     this.whales = [];
     this.backdrop = this.add.image(0, 0, 'pixel').setOrigin(0).setScrollFactor(0).setTint(0x0b1030).setAlpha(0.96);
     this.label('SPRITE LAB', VW / 2, 12, 3, P.w3);
-    this.label('SAME GENERATOR AT 32 / 48 / 64 PX SOURCE - SHOWN AT EQUAL SIZE', VW / 2, 40, 2, P.n4);
+    this.label('SAME GENERATOR AT 32 / 48 / 64 / 80 PX SOURCE - 80 = GAME SIZE', VW / 2, 40, 2, P.n4);
 
-    [32, 48, 64].forEach((S, i) => {
-      const k = S / 64, m = 192 / S;
-      const cx = 220 + i * 420, oy = 240;
-      this.label(`${S}X${S} WHALE`, cx, 66, 2, P.l0);
-      this.label(`TILE ${S}X${S / 2} - SHOWN X${m}`, cx, 84, 2, P.n3);
+    [32, 48, 64, 80].forEach((S, i) => {
+      const game = S === 80;
+      const k = game ? 1 : S / 64, m = game ? 3 : 192 / S;
+      const cx = 170 + i * 314, oy = 240;
+      this.label(`${S}X${S} WHALE${game ? ' (GAME)' : ''}`, cx, 66, 2, P.l0);
+      this.label(`TILE ${64 * k}X${32 * k} - X${m}`, cx, 84, 2, P.n3);
       // floor section 2x2 at tile scale k
       const fl = buildFloor(2, 2, () => 'tile', k, 10, false);
-      const fkey = `lab-floor@${S}`;
+      const fkey = `lab-floor@${64 * k}`;
       if (!this.textures.exists(fkey)) this.textures.addCanvas(fkey, fl.pc.toCanvas());
       this.add.image(cx, oy, fkey).setOrigin(fl.ox / fl.pc.w, fl.oy / fl.pc.h).setScale(m);
       const P2 = (u: number, v: number, z = 0): [number, number] => [cx + (u - v) * 32 * k * m, oy + (u + v) * 16 * k * m - z * k * m];
-      const props = S === 64 ? 'props' : `props@${S}`;
+      const props = k === 1 ? 'props' : `props@${S}`;
       const [dx, dy] = P2(2, 1);
       this.add.image(dx, dy, props, 'desk-basic').setScale(m);
       const [mx, my] = P2(1, 1);
@@ -57,10 +58,10 @@ export class SpriteLabScene extends Phaser.Scene {
       const [wx, wy] = P2(0.5, 1.5);
       this.addWhale(S, wx, wy - 5 * k * m, 'type', 'ne', m);
       this.add.image(chx, chy, props, 'chair-office-back').setScale(m);
-      this.addWhale(S, cx - 100, 600, 'idle', 'se', m);
-      this.addWhale(S, cx + 100, 600, 'walk', 'se', m);
-      this.label('IDLE', cx - 100, 618, 2, P.n4);
-      this.label('WALK', cx + 100, 618, 2, P.n4);
+      this.addWhale(S, cx - 70, 600, 'idle', 'se', m);
+      this.addWhale(S, cx + 70, 600, 'walk', 'se', m);
+      this.label('IDLE', cx - 70, 618, 2, P.n4);
+      this.label('WALK', cx + 70, 618, 2, P.n4);
       this.label('TYPE', cx, oy + 205, 2, P.n4);
     });
     this.label('TOGGLE SPRITE LAB OFF TO RETURN', VW / 2, 668, 2, P.n3);

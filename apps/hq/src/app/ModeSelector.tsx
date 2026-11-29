@@ -36,7 +36,7 @@ export function ModeSelector({ mode, act }: { mode: ModeInfo; act: (fn: () => Pr
           );
         })}
       </div>
-      <div className="label" style={{ textAlign: 'center', marginTop: 2 }}>
+      <div className="small mute" style={{ textAlign: 'center', marginTop: 2, fontSize: 13 }}>
         {source}{mode.next ? ` · próximo: ${mode.next.mode} ${hhmm(mode.next.at)}` : ''}{mode.blockedReason && mode.requested === 'working' ? ' · horario laboral bloqueado' : ''}
       </div>
       {pending && (

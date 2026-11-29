@@ -29,10 +29,10 @@ class Pen {
     this.pc.ellipse(this.X(cx), this.Y(cy), Math.max(0.7, rx * this.f), Math.max(0.7, ry * this.f), c);
   }
   /** Ring between two ellipses, optionally restricted to y <= cut (design units). */
-  ring(cx: number, cy: number, rx: number, ry: number, t: number, c: number, cut = Infinity) {
+  ring(cx: number, cy: number, rx: number, ry: number, t: number, c: number, cut = Infinity, from = -Infinity) {
     const f = this.f, th = Math.max(1, t * f);
     const X = this.X(cx), Y = this.Y(cy), RX = rx * f, RY = ry * f;
-    this.pc.shade(X - RX - 1, Y - RY - 1, X + RX + 2, Math.min(Y + RY + 2, this.Y(cut)), (x, y) => {
+    this.pc.shade(X - RX - 1, Math.max(Y - RY - 1, this.Y(from)), X + RX + 2, Math.min(Y + RY + 2, this.Y(cut)), (x, y) => {
       const a = (x + 0.5 - X) / RX, b = (y + 0.5 - Y) / RY;
       const a2 = (x + 0.5 - X) / Math.max(0.5, RX - th), b2 = (y + 0.5 - Y) / Math.max(0.5, RY - th);
       return a * a + b * b <= 1 && a2 * a2 + b2 * b2 > 1 ? c : 0;
@@ -52,72 +52,77 @@ class Pen {
 
 const c = (k: keyof typeof P) => rgba(P[k]);
 
+/** Shaded dome (hats): 3 tones lit from the top-left, optionally cut below `cut` (design units). */
+function dome(p: Pen, cx: number, cy: number, rx: number, ry: number, cut: number, tones: [number, number, number]): void {
+  const X = p.X(cx), Y = p.Y(cy), RX = rx * p.f, RY = ry * p.f;
+  p.pc.shade(X - RX - 1, Y - RY - 1, X + RX + 1, Math.min(p.Y(cut), Y + RY + 1), (x, y) => {
+    const a = (x + 0.5 - X) / RX, b = (y + 0.5 - Y) / RY;
+    if (a * a + b * b > 1) return 0;
+    const I = -a * 0.55 - b * 0.6 + Math.sqrt(Math.max(0, 1 - a * a - b * b)) * 0.55;
+    return I > 0.62 ? tones[0] : I > 0.12 ? tones[1] : tones[2];
+  });
+}
+
+// Head items are placed relative to the `head` anchor = top of the dome. Measured head half-widths
+// (64-unit design space): y+4 -> 10.7, y+8 -> 13.9, y+12 -> 15.9, y+16 (eye line) -> 17.
 function drawHead(item: string, dir: WhaleDir, S: number): PixelCanvas {
   const p = new Pen(S);
   const se = dir === 'se';
   switch (item) {
     case 'headset': {
-      p.ring(-1, 9, 17, 13, 2.2, c('n1'), 9);
-      p.ring(-1, 9, 17, 13, 1, c('n2'), 2);
-      const cups: [number, number, number][] = se ? [[-16.5, 11, 1]] : [[-16.5, 11, 1], [15.5, 11, 0.8]];
-      for (const [x, y, s] of cups) {
-        p.ell(x, y, 3.6 * s, 5 * s, c('n1'));
-        p.ell(x + 0.6, y, 2.4 * s, 3.6 * s, c('n2'));
-        p.px(x - 0.5, y - 2.5, c('n3'));
-        p.px(x + 1.5, y + 1.5, c('l1'));
+      p.ring(-1, 13, 16.6, 13.6, 2.2, c('n1'), 11);
+      p.ring(-1, 13, 16.6, 13.6, 0.9, c('n2'), 3);
+      const cups: [number, number][] = se ? [[-15.6, 13.5]] : [[-15.6, 13.5], [15.2, 13]];
+      for (const [x, y] of cups) {
+        p.ell(x, y, 3.3, 4.6, c('n1'));
+        p.ell(x + 0.5, y + 0.3, 2.1, 3.3, c('n2'));
+        p.px(x - 0.6, y - 2.4, c('n3'));
+        p.px(x + 0.8, y + 1.6, c('l1'));
       }
-      if (se) { p.line(-15, 15.5, -8, 20, c('n1')); p.ell(-7, 20, 1.4, 1.4, c('c1')); }
+      if (se) { p.line(-14.5, 17.8, -10.5, 21, c('n1')); p.ell(-9.8, 21.2, 1.3, 1.2, c('c1')); }
       p.pc.outline(c('n0'));
       break;
     }
     case 'cap': {
-      const dome = (x: number, y: number) => {
-        const lx = (x - p.X(-2)) / (12 * p.f);
-        return lx < -0.35 ? c('l1') : lx > 0.45 ? c('d2') : c('l2');
-      };
-      p.pc.shade(p.X(-14), p.Y(-6), p.X(11), p.Y(4.5), (x, y) => {
-        const a = (x + 0.5 - p.X(-2)) / (12 * p.f), b = (y + 0.5 - p.Y(4)) / (9 * p.f);
-        return a * a + b * b <= 1 ? dome(x, y) : 0;
-      });
-      if (se) p.poly([6, 1.5, 17, 3.5, 17, 6, 6, 5], c('d2'));
-      else p.poly([6, 0, 13, -1.5, 13, 1, 6, 3], c('d2'));
-      p.rect(-14, 3, 22, 1.6, c('d1'));
-      p.px(-2, -5, c('l0'));
+      dome(p, -1, 8, 13.6, 9.6, 8, [c('l1'), c('l2'), c('d2')]);
+      p.rect(-14.4, 6, 27, 2, c('d1'));
+      if (se) { p.poly([7, 5.5, 17.5, 7.2, 18, 9.2, 7, 8.4], c('d2')); p.line(8, 8.2, 17.5, 9, c('d1')); }
+      else p.poly([6, 1.5, 14, -1.5, 15.5, 0.5, 8, 5], c('d2'));
+      p.ell(-1, -1.3, 1.4, 1.1, c('l0'));
+      p.px(-6, 1, c('l0'));
       p.pc.outline(c('d0'));
       break;
     }
     case 'beanie': {
-      p.pc.shade(p.X(-15), p.Y(-6), p.X(12), p.Y(6), (x, y) => {
-        const a = (x + 0.5 - p.X(-2)) / (13 * p.f), b = (y + 0.5 - p.Y(5)) / (10 * p.f);
-        if (a * a + b * b > 1) return 0;
-        return a < -0.4 ? c('w3') : a > 0.4 ? c('w1') : c('w2');
-      });
-      for (let x = -14; x <= 10; x += 2) p.rect(x, 2, 1, 3.5, c('w1'));
-      p.ell(-3, -6, 3, 3, c('n5'));
-      p.px(-4, -7, c('n6'));
+      dome(p, -1, 8.5, 14.2, 10.8, 8.5, [c('w3'), c('w2'), c('w1')]);
+      p.rect(-15, 5.5, 28.5, 3.4, c('w2'));
+      for (let x = -14; x <= 12; x += 2.2) p.rect(x, 5.5, 0.9, 3.4, c('w1'));
+      p.ell(-1.5, -3.2, 3, 2.8, c('n5'));
+      p.px(-2.5, -4.4, c('n6'));
+      p.px(-0.5, -2, c('n4'));
       p.pc.outline(c('w0'));
       break;
     }
     case 'captain-hat': {
-      p.pc.shade(p.X(-14), p.Y(-6), p.X(11), p.Y(4), (x, y) => {
-        const a = (x + 0.5 - p.X(-2)) / (12 * p.f), b = (y + 0.5 - p.Y(3)) / (8 * p.f);
-        if (a * a + b * b > 1) return 0;
-        return a > 0.45 ? c('n4') : c('n5');
-      });
-      p.rect(-14, 0.5, 24, 3, c('n1'));
-      p.rect(-3, 0.5, 3, 2, c('l0'));
-      if (se) p.poly([5, 3, 15, 4.5, 15, 6.5, 5, 5.5], c('n0'));
+      dome(p, -1, 6.5, 13.6, 8.2, 6.5, [c('n6'), c('n5'), c('n4')]);
+      p.rect(-14.4, 3.8, 27, 3.2, c('n1'));
+      p.rect(-14.4, 3.8, 27, 0.9, c('n2'));
+      p.ell(2, 2.5, 1.8, 1.6, c('l0'));
+      p.px(2, 2.5, c('l1'));
+      if (se) p.poly([5, 6.8, 15.5, 8.2, 15.5, 9.8, 5, 8.6], c('n0'));
       p.pc.outline(c('n1'));
       break;
     }
     case 'goggles-up': {
-      p.ring(-1, 8, 17.5, 5, 1.5, c('n1'), 9);
-      const lenses: [number, number][] = se ? [[-3, 4], [6.5, 4.5]] : [[-6, 4], [3, 4]];
+      p.ring(-1, 8.5, 15.8, 3.8, 1.5, c('n1'), Infinity, 8.2);
+      const lenses: [number, number][] = se ? [[3.5, 7.5], [12, 8]] : [[13.5, 7.5]];
       for (const [x, y] of lenses) {
-        p.ell(x, y, 4.2, 4, c('n2'));
-        p.ell(x, y, 2.8, 2.7, c('w2'));
+        p.ell(x, y, 3.7, 3.4, c('n2'));
+        p.ell(x, y, 2.5, 2.2, c('w2'));
+        p.ell(x + 0.6, y + 0.6, 1.4, 1.2, c('w1'));
         p.px(x - 1, y - 1, c('w3'));
       }
+      if (se) p.rect(7.2, 7.2, 1.2, 1, c('n1'));
       p.pc.outline(c('n0'));
       break;
     }
@@ -126,16 +131,18 @@ function drawHead(item: string, dir: WhaleDir, S: number): PixelCanvas {
   return p.pc;
 }
 
+// Eye items are placed relative to the `eyes` anchor = midpoint between the eyes (eyes at x = ±5.5).
+// Lenses are always see-through so the eyes and blush stay readable.
 function drawEyes(item: string, dir: WhaleDir, S: number): PixelCanvas {
   const p = new Pen(S);
   if (dir === 'ne') {
     // Back view: only the strap / temple arm is visible.
-    if (item === 'glasses' || item === 'round-glasses') p.line(3, 0, 9, -1, c('n0'));
+    if (item === 'glasses' || item === 'round-glasses') p.line(1, -1, 6, -1.5, item === 'glasses' ? c('n0') : c('d0'));
     else {
       const strap = item === 'visor' ? c('w1') : c('n1');
-      p.ring(-12, 2, 21, 4, 1.6, strap, 2.5);
-      if (item === 'visor') { p.rect(7, -2.5, 2.5, 5, c('w2')); p.px(8, -2, c('w3')); }
-      else p.ell(8.5, 0.5, 1.8, 3, c('n2'));
+      p.ring(-12, 0, 18.5, 3.5, 1.4, strap, 1);
+      if (item === 'visor') { p.rect(5.5, -3, 2, 5, c('w2')); p.px(6, -2.5, c('w3')); }
+      else p.ell(6.2, -0.5, 1.6, 2.8, c('n2'));
     }
     return p.pc;
   }
@@ -143,37 +150,39 @@ function drawEyes(item: string, dir: WhaleDir, S: number): PixelCanvas {
   switch (item) {
     case 'glasses':
       for (const [x, y] of eyes) {
-        p.ring(x, y, 4.4, 3.8, 1, c('n0'));
-        p.px(x - 2.5, y - 2, c('n6'));
+        p.ring(x, y, 3.9, 3.5, 1, c('n0'));
+        p.px(x + 1.9, y - 1.6, c('n5'));
       }
-      p.line(-1.3, -0.5, 1.3, -0.5, c('n0'));
-      p.line(-10, -1, -14, -2, c('n0'));
+      p.line(-1.5, -0.6, 1.5, -0.6, c('n0'));
+      p.line(-9.4, -0.6, -14, -2, c('n0'));
       break;
     case 'round-glasses':
       for (const [x, y] of eyes) {
-        p.ring(x, y, 4.2, 4.2, 1, c('d0'));
-        p.px(x - 2, y - 2.2, c('n6'));
+        p.ring(x, y, 4, 4, 1, c('d0'));
+        p.px(x + 2, y - 1.8, c('l0'));
       }
-      p.line(-1.3, -1, 1.3, -1, c('d0'));
-      p.line(-9.5, -1, -14, -2, c('d0'));
+      p.line(-1.5, -1, 1.5, -1, c('d0'));
+      p.line(-9.5, -0.8, -14, -2, c('d0'));
       break;
     case 'goggles':
-      p.line(-10, -0.5, -17, -1, c('n1'));
-      p.line(-10, 0.5, -17, 0, c('n1'));
+      p.line(-10, -0.8, -17, -1.6, c('n1'));
+      p.line(-10, 0.4, -17, -0.4, c('n1'));
       for (const [x, y] of eyes) {
-        p.ell(x, y, 4.8, 4.4, c('n2'));
-        p.ell(x, y, 3.4, 3.1, c('w1'));
-        p.ell(x - 0.6, y - 0.6, 2, 1.8, c('w2'));
-        p.px(x - 1.5, y - 1.5, c('w3'));
+        p.ring(x, y, 4.7, 4.3, 0.9, c('n0'));
+        p.ring(x, y, 3.9, 3.5, 1.1, c('n2'));
+        p.px(x - 2.2, y - 1.8, c('w3'));
+        p.px(x + 2.2, y + 1.6, c('w2'));
       }
-      p.pc.outline(c('n0'));
+      p.line(-1, -0.5, 1, -0.5, c('n2'));
       break;
     case 'visor': {
-      p.line(-12, 0, -17, -1, c('w0'));
-      p.poly([-12, -3, 11, -3.5, 12.5, -1, 11, 3.5, -12, 3, -13, 0], c('w2'));
-      p.rect(-11, -2.5, 21, 1, c('w3'));
-      p.rect(-11, 2, 21, 1, c('w1'));
-      p.px(-8, -1, c('n6'));
+      p.line(-12, -0.5, -17, -1.5, c('w0'));
+      p.poly([-12.5, -4.8, 12, -5.2, 12.5, -3, -12.5, -2.8], c('w2'));
+      p.rect(-11.5, -4.6, 22, 0.8, c('w3'));
+      p.rect(-12.5, 3, 25, 1, c('w1'));
+      p.rect(-13, -4.5, 1.2, 8.5, c('w1'));
+      p.rect(11.8, -4.5, 1.2, 8.5, c('w1'));
+      p.px(-9.5, -1.5, c('w3')); p.px(-9, -0.5, c('w3')); p.px(9, 1, c('w3'));
       p.pc.outline(c('w0'));
       break;
     }
