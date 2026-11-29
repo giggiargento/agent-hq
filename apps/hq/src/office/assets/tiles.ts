@@ -15,7 +15,7 @@ const DARKER = new Map<number, number>();
 ([
   ['n6', 'n5'], ['n5', 'n4'], ['n4', 'n3'], ['n3', 'n2'], ['n2', 'n1'], ['n1', 'n0'], ['d3', 'd2'], ['d2', 'd1'], ['d1', 'd0'],
   ['v3', 'v2'], ['v2', 'v1'], ['v1', 'v0'], ['c0', 'v2'], ['w2', 'w1'], ['w1', 'w0'], ['w0', 'o1'], ['o3', 'o2'], ['o2', 'o1'],
-  ['o4', 'o3'], ['o1', 'o0'], ['c1', 'v2'], ['l0', 'l1'], ['l1', 'l2'], ['f0', 'n1'], ['f1', 'f0'], ['f2', 'f0'],
+  ['o4', 'o3'], ['o1', 'o0'], ['c1', 'v2'], ['l0', 'l1'], ['l1', 'l2'], ['f0', 'n2'], ['f1', 'f3'], ['f2', 'f1'], ['f3', 'f0'],
 ] as const).forEach(([a, b]) => DARKER.set(c(a), c(b)));
 export function darker(col: number): number { return DARKER.get(col) ?? col; }
 
@@ -75,8 +75,8 @@ function floorPixel(u: number, v: number, x: number, y: number, k: number, kindA
       const variant = hash(gx * 7 + 3, gy * 13 + 1);
       if (fu < px || fv < px) col = c('f0');
       else {
-        col = variant < 0.18 ? c('f1') : variant > 0.86 ? c('f2') : c('n2');
-        if (variant > 0.93 && Math.abs(fu - fv) < px * 1.2 && fu > 0.2 && fu < 0.34) col = c('f1');
+        col = variant < 0.18 ? c('f2') : variant > 0.86 ? c('f3') : c('f1');
+        if (variant > 0.93 && Math.abs(fu - fv) < px * 1.2 && fu > 0.2 && fu < 0.34) col = c('f2');
       }
     }
   }
@@ -154,40 +154,28 @@ function inArch(sh: WallShape, s: number, z: number, inset: number): boolean {
 
 /**
  * Painted ocean seen through a window (semi-transparent so the live ocean layer and fish still show
- * through): light-to-deep bands, god rays, sunken ruins, kelp, seabed and a few tiny fish.
+ * through): three calm Whalemate-blue bands, one soft light ray, a ruin and two big kelp fronds, seabed.
  */
 function glassView(sh: WallShape, s: number, z: number): number {
   const ws = s - sh.s0, wz = z - sh.z0, H = sh.z1 - sh.z0, W = sh.s1 - sh.s0;
   const t = wz / H, seed = Math.floor(sh.s0);
-  const wave = Math.sin(ws * 0.09 + seed) * 2;
-  // seabed
-  const bed = 5 + Math.sin(ws * 0.12 + seed) * 2 + Math.sin(ws * 0.31) * 1;
+  // seabed (one smooth dune)
+  const bed = 6 + Math.sin(ws * 0.05 + seed) * 2.5;
   if (wz < bed) return rgba(P.o1, 235);
-  // kelp strands
-  for (let i = 0; i < 4; i++) {
-    const kx = (hash(seed, i) * W) | 0, kh = H * (0.25 + hash(seed + 3, i) * 0.35);
-    const sway = Math.sin(wz * 0.18 + i) * 1.5;
-    if (wz < kh && Math.abs(ws - kx - sway) < 1.3) return rgba(i % 2 ? P.w0 : P.g0, 240);
-    if (wz < kh - 3 && (Math.floor(wz) % 7 === 3) && ws - kx - sway > 0 && ws - kx - sway < 4) return rgba(P.w0, 240);
-  }
-  // ruins: two columns and an arch
+  // two big kelp fronds
   for (let i = 0; i < 2; i++) {
-    const rx = W * (0.2 + 0.55 * i + (hash(seed, 9 + i) - 0.5) * 0.15), rw = 4, rh = H * (0.28 + 0.12 * i);
-    if (ws > rx && ws < rx + rw && wz < rh) return rgba(ws < rx + 1.2 ? P.o3 : P.o2, 225);
-    if (ws > rx - 1.5 && ws < rx + rw + 1.5 && wz >= rh && wz < rh + 2) return rgba(P.o3, 225);
+    const kx = W * (0.18 + 0.6 * i + (hash(seed, i) - 0.5) * 0.12), kh = H * (0.45 + 0.15 * i);
+    const sway = Math.sin(wz * 0.09 + i * 2) * 3, half = 2.2 * (1 - (wz / kh) * 0.5);
+    if (wz < kh && Math.abs(ws - kx - sway) < half) return rgba(i ? P.w0 : P.o2, 240);
   }
-  // small fish school
-  const fy = H * 0.62 + Math.sin(seed) * 6;
-  for (let i = 0; i < 5; i++) {
-    const fx = W * (0.3 + hash(seed, 20 + i) * 0.4), fz = fy + (hash(seed, 30 + i) - 0.5) * 10;
-    if (Math.abs(ws - fx) < 1.6 && Math.abs(wz - fz) < 0.6) return rgba(i % 2 ? P.l1 : P.w3, 230);
-  }
-  // god rays
-  if (t > 0.25 && ((ws + wz * 0.55 + seed) % 38) < 5) return rgba(t > 0.6 ? P.o7 : P.o6, 70 + t * 60);
-  const tw = t + wave / H;
-  if (tw > 0.8) return rgba(P.o6, 170);
-  if (tw > 0.56) return rgba(P.o5, 165);
-  if (tw > 0.3) return rgba(P.o4, 170);
+  // one ruined column with a capital
+  const rx = W * (0.42 + (hash(seed, 9) - 0.5) * 0.1), rh = H * 0.34;
+  if (ws > rx && ws < rx + 6 && wz < rh) return rgba(ws < rx + 1.5 ? P.o3 : P.o2, 230);
+  if (ws > rx - 2 && ws < rx + 8 && wz >= rh && wz < rh + 2.5) return rgba(P.o3, 230);
+  // one wide, soft light ray
+  if (t > 0.3 && Math.abs(((ws + wz * 0.5 + seed * 3) % (W + 30)) - W * 0.55) < 6) return rgba(P.o6, 90);
+  if (t > 0.66) return rgba(P.o5, 160);
+  if (t > 0.33) return rgba(P.o4, 170);
   return rgba(P.o3, 190);
 }
 

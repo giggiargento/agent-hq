@@ -643,9 +643,18 @@ function plants(): FrameSpec[] {
       const r = rng(seed);
       const x = iso.sx(1.5, 1.5), y = iso.sy(1.5, 1.5);
       // rocks
+      // solid, shaded reef rocks (opaque, deep Whalemate blues with a lit top-left), seated on the seabed
       const rocks = new PixelCanvas(pc.w, pc.h);
-      for (let i = 0; i < 6; i++) rocks.ellipse(x + (r() - 0.5) * 80, y - 4 - r() * 14, 14 + r() * 12, 8 + r() * 6, c('n2'));
-      rimLight(rocks, c('n2'), c('n3'), c('n1'));
+      for (let i = 0; i < 6; i++) {
+        const rx0 = x + (r() - 0.5) * 80, ry0 = y - 4 - r() * 12, rrx = 14 + r() * 12, rry = 8 + r() * 6;
+        rocks.shade(rx0 - rrx - 1, ry0 - rry - 1, rx0 + rrx + 1, ry0 + rry * 0.6, (px, py) => {
+          const a = (px + 0.5 - rx0) / rrx, b = (py + 0.5 - ry0) / rry;
+          if (a * a + b * b > 1 || b > 0.55) return 0;
+          const I = -a * 0.5 - b * 0.7 + Math.sqrt(Math.max(0, 1 - a * a - b * b)) * 0.5;
+          return I > 0.62 ? c('o4') : I > 0.25 ? c('o3') : I > -0.05 ? c('o2') : c('o1');
+        });
+      }
+      rocks.outline(c('o0'));
       const sets: [number, number, number][] = [[c('c0'), c('c2'), c('v2')], [c('v3'), c('c0'), c('v2')], [c('w2'), c('w3'), c('w1')]];
       const weed = new PixelCanvas(pc.w, pc.h);
       seaweed(weed, x - 30 + r() * 10, y - 8, seed, 0, [c('g1'), c('w3'), c('g0')], 5, 100 + r() * 40, seed % 2 === 0);

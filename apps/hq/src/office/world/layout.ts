@@ -62,7 +62,8 @@ export interface OfficeLayout {
 function deskPod(id: string, gx: number, gy: number, decor: string[], expansion = false): { props: PropPlacement[]; spot: Spot } {
   const props: PropPlacement[] = [
     { id, sprite: 'desk-basic', gx, gy, fw: 2, fd: 1 },
-    { id: `${id}-monitor`, sprite: 'monitor-off', gx, gy, z: 0, blocks: false, depthBias: 1 },
+    // depthBias 17 = above all three depth strips of the 2x1 desk (otherwise a strip of desk top paints over the monitor)
+    { id: `${id}-monitor`, sprite: 'monitor-off', gx, gy, z: 0, blocks: false, depthBias: 17 },
     { id: `${id}-chair`, sprite: 'chair-office', gx, gy: gy - 1, blocks: false, depthBias: -3, chairBack: 'rear-n' },
   ];
   decor.forEach((d, i) => props.push({ sprite: d, gx: gx + 1, gy, blocks: false, depthBias: 2 + i, z: 0 }));
@@ -240,23 +241,18 @@ export const OFFICE: OfficeLayout = {
   ],
   lamps: [
     // desk lamps hang over the monitor half of a desk, so the cord never crosses a seated whale's face
-    { gx: 2.6, gy: 2.4, z: 74 }, { gx: 6.5, gy: 5.6, z: 70 }, { gx: 12.5, gy: 5.6, z: 70 },
-    { gx: 9.5, gy: 8.6, z: 70 }, { gx: 15.5, gy: 8.6, z: 70 }, { gx: 2.4, gy: 9, z: 74 },
+    // warm light pools in the aisles in front of the desks (lamps themselves are not drawn)
+    { gx: 2.6, gy: 2.4, z: 74 }, { gx: 7.5, gy: 6.6, z: 70 }, { gx: 13.5, gy: 6.6, z: 70 },
+    { gx: 10.5, gy: 9.7, z: 70 }, { gx: 15.5, gy: 9.7, z: 70 }, { gx: 2.4, gy: 9, z: 74 },
     { gx: 2.8, gy: 12.4, z: 72 }, { gx: 15, gy: 12, z: 74 }, { gx: 11, gy: 2.4, z: 78 },
   ],
   hangingSigns: [{ id: 'sign-sandbox', sprite: 'sign-sandbox-off', gx: 10.6, gy: 3.2, z: 92 }],
   outside: [
-    { sprite: 'coral-cluster-01', gx: -2.2, gy: 1.5, layer: 'back' },
-    { sprite: 'coral-cluster-02', gx: -2.0, gy: 9, layer: 'back' },
-    { sprite: 'coral-cluster-03', gx: 3, gy: -2.4, layer: 'back' },
-    { sprite: 'coral-cluster-01', gx: 15.5, gy: -2.2, layer: 'back' },
     { sprite: 'coral-cluster-02', gx: -1.2, gy: 14.2, layer: 'front' },
     { sprite: 'coral-cluster-03', gx: 4.2, gy: 15, layer: 'front' },
     { sprite: 'coral-cluster-01', gx: 11, gy: 15.1, layer: 'front' },
     { sprite: 'coral-cluster-02', gx: 18.3, gy: 13.6, layer: 'front' },
     { sprite: 'coral-cluster-03', gx: 18.8, gy: 7.5, layer: 'front' },
-    { sprite: 'coral-cluster-02', gx: 9, gy: -2.6, layer: 'back' },
-    { sprite: 'coral-cluster-03', gx: -2.6, gy: 5.5, layer: 'back' },
     { sprite: 'coral-cluster-01', gx: 7.5, gy: 15.4, layer: 'front' },
     { sprite: 'coral-cluster-02', gx: 18.6, gy: 2.5, layer: 'front' },
     { sprite: 'coral-cluster-01', gx: 18.6, gy: 1.2, layer: 'front' },

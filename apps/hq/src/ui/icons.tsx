@@ -126,23 +126,25 @@ export function Icon({ name, size = 18, color = 'currentColor', accent = 'var(--
   );
 }
 
-/** Small pixel whale avatar (UI), tinted per agent. Independent from the office sprites. */
+/** Small pixel whale avatar (UI), based on the Whalemate mascot: round body, big glossy eyes, smile, white belly,
+ *  side fins, upturned tail and the signature water spout. Independent from the office sprites. */
 const WHALE = [
-  '......................', '...............o.o....', '..............o+o+o...', '...ooooooooo...o+o....', '..o#########o..o+o....',
-  '.o###########o.o#o....', 'o####o#########oo.....', 'o###ooo########o......', 'o####o####+#####o.....', 'o##bb#####+#####o.....',
-  'o##############o......', 'o+++++++++++++o.......', '.o++++++++++++o.......', '..oo++++++++oo........', '....oooooooo..........'];
+  '......w..w..........', '.....wwwwww.........', '........w...........', '.....oooooooo.......',
+  '...oo##hh#####oo....', '..o##hhh#######o.oo.', '.o##hh##########oo#o', '.o##############o##o',
+  'o###ge######ge###oo.', 'o###ee######ee####o.', 'o#####s####s######o.', 'o######ssss#######o.',
+  'fo###++++++++###of..', 'ffo#++++++++++#off..', '.fo#++++++++++#o....', '..oo++++++++++oo....', '....oooooooooo......'];
 const BODY: Record<string, [string, string]> = {
-  blue: ['#3F6FD8', '#A9C6FF'], teal: ['#1A8C8C', '#8EF0D8'], lilac: ['#8A3FB0', '#C46BE0'], navy: ['#23408F', '#5CB3EA'], coral: ['#F27A2E', '#FFB347'],
+  blue: ['#3D72F5', '#89B3F8'], teal: ['#00A3C4', '#7DDFF0'], lilac: ['#8A3FB0', '#C46BE0'], navy: ['#1939B7', '#89B3F8'], coral: ['#F27A2E', '#FFB347'],
 };
 export function WhaleAvatar({ body = 'blue', size = 40, sleeping = false }: { body?: string; size?: number; sleeping?: boolean }) {
   const [c, hi] = BODY[body] || BODY.blue;
   const rects: JSX.Element[] = [];
   WHALE.forEach((row, y) => [...row].forEach((ch, x) => {
-    const fill = ch === '#' ? c : ch === '+' ? '#F2F6FF' : ch === 'o' ? '#1B2450' : ch === 'b' ? '#FFB3C7' : null;
+    if (sleeping && (ch === 'w' || (y === 8 && (ch === 'g' || ch === 'e')))) return; // no spout, eyes closed
+    const fill = ch === '#' || ch === 'f' ? c : ch === 'h' ? hi : ch === '+' ? '#F5F8FF' : ch === 'o' || ch === 's' ? '#091A7A'
+      : ch === 'e' ? '#0A0F2A' : ch === 'g' ? '#FFFFFF' : ch === 'w' ? '#7DDFF0' : null;
     if (fill) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={fill} />);
   }));
-  // highlight + eye
-  rects.push(<rect key="hl" x={5} y={5} width={3} height={1} fill={hi} />);
-  if (sleeping) rects.push(<rect key="eyec" x={4} y={7} width={3} height={1} fill="#1B2450" />);
-  return <svg width={size} height={(size * 15) / 22} viewBox="0 0 22 15" shapeRendering="crispEdges" aria-hidden>{rects}</svg>;
+  if (sleeping) rects.push(<rect key="eyeL" x={4} y={9} width={2} height={1} fill="#091A7A" />, <rect key="eyeR" x={12} y={9} width={2} height={1} fill="#091A7A" />);
+  return <svg width={size} height={(size * 17) / 20} viewBox="0 0 20 17" shapeRendering="crispEdges" aria-hidden>{rects}</svg>;
 }

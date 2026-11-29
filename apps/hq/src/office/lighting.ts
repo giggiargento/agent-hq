@@ -8,9 +8,9 @@ import type { OfficeMode } from './contract';
 interface ModeLook { overlay: number; lamp: number; floor: number; wash: number; washColor: number; screens: number }
 
 const LOOKS: Record<OfficeMode, ModeLook> = {
-  working: { overlay: 0xfff1dc, lamp: 0.55, floor: 0.32, wash: 0, washColor: 0x000000, screens: 0.4 },
-  sandbox: { overlay: 0xb4ece2, lamp: 0.42, floor: 0.22, wash: 0.07, washColor: 0x39c2b0, screens: 0.4 },
-  rest: { overlay: 0x4a5a9c, lamp: 0.4, floor: 0.18, wash: 0, washColor: 0x000000, screens: 0 },
+  working: { overlay: 0xfff8ee, lamp: 0.55, floor: 0.55, wash: 0, washColor: 0x000000, screens: 0.3 },
+  sandbox: { overlay: 0xbfeaf6, lamp: 0.42, floor: 0.3, wash: 0.06, washColor: 0x00b8d9, screens: 0.3 },
+  rest: { overlay: 0x4560c0, lamp: 0.45, floor: 0.45, wash: 0, washColor: 0x000000, screens: 0 },
   stopped: { overlay: 0x86687e, lamp: 0.12, floor: 0.06, wash: 0, washColor: 0x000000, screens: 0.15 },
 };
 
@@ -42,11 +42,14 @@ export class Lighting {
     layer.add([this.overlay, this.wash, this.emergency]);
   }
 
-  addLamp(x: number, bulbY: number, floorY: number): void {
-    const g = this.scene.add.image(x, bulbY, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc46a).setScale(1.3);
-    const f = this.scene.add.image(x, floorY, 'glow-floor').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb347).setScale(1.7);
-    this.layer.add([f, g]);
-    this.lampGlows.push(g); this.floorGlows.push(f);
+  /**
+   * Warm light pool on the floor. It lives in `floorLayer` (below characters and props), so the light
+   * warms the floor and desks' surroundings without ever washing out a whale.
+   */
+  addLamp(x: number, floorY: number, floorLayer: Phaser.GameObjects.Layer, scale = 2.2): void {
+    const f = this.scene.add.image(x, floorY, 'glow-floor').setBlendMode(Phaser.BlendModes.ADD).setTint(0xffb347).setScale(scale);
+    floorLayer.add(f);
+    this.floorGlows.push(f);
   }
 
   /** Tiny warm glow of a string-light bulb (follows the lamp intensity, twinkles softly). */
@@ -58,7 +61,7 @@ export class Lighting {
   }
 
   /** Small soft glow in front of a monitor/screen. */
-  addScreen(id: string, x: number, y: number, tint = 0x8ef0d8, scale = 0.42): void {
+  addScreen(id: string, x: number, y: number, tint = 0x7ddff0, scale = 0.3): void {
     const g = this.scene.add.image(x, y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setScale(scale).setAlpha(0);
     this.layer.add(g);
     this.screenGlows.set(id, g);
@@ -95,10 +98,8 @@ export class Lighting {
     if (this.t < 1) { this.t = Math.min(1, this.t + dt / 1.2); this.apply(this.t); }
     if (!reducedMotion) this.flicker = Math.sin(now / 900) * 0.03 + Math.sin(now / 237) * 0.015;
     else this.flicker = 0;
-    for (let i = 0; i < this.lampGlows.length; i++) {
-      this.lampGlows[i].setAlpha(Math.max(0, this.cur.lamp + this.flicker));
-      this.floorGlows[i].setAlpha(this.cur.floor);
-    }
+    for (let i = 0; i < this.lampGlows.length; i++) this.lampGlows[i].setAlpha(Math.max(0, this.cur.lamp + this.flicker));
+    for (let i = 0; i < this.floorGlows.length; i++) this.floorGlows[i].setAlpha(Math.max(0, this.cur.floor + this.flicker));
     for (const g of this.screenGlows.values()) g.setAlpha(g.getData('on') ? this.cur.screens : 0);
     for (let i = 0; i < this.bulbGlows.length; i++) {
       const g = this.bulbGlows[i];

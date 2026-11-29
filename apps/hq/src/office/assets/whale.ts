@@ -141,20 +141,20 @@ interface Geo {
 
 const GEO: Record<WhaleDir, Geo> = {
   se: {
-    cx: 32, cy: 39, ry: 19, rx: 17.5,
-    tailRoot: [19, 44], tailTip: [10, 31.5], lobes: [[3, 27.5], [12.5, 24]], tailFront: false,
-    fin: [47.5, 49], finRest: 52, finLen: 5.5,
-    fin2: [16.5, 50], fin2Rest: 135,
-    belly: [41.5, 57.5, 15, 17.5],
-    head: [33, 21], eyes: [41, 37],
+    cx: 32, cy: 37.5, ry: 20.5, rx: 19.5,
+    tailRoot: [17, 40], tailTip: [10, 29.5], lobes: [[4, 25], [12, 21.5]], tailFront: false,
+    fin: [49.5, 49], finRest: 45, finLen: 4,
+    fin2: [14.5, 49.5], fin2Rest: 140,
+    belly: [39.5, 54, 15.5, 11],
+    head: [33.5, 17], eyes: [40.25, 36],
   },
   ne: {
-    cx: 32, cy: 39, ry: 19, rx: 17.5,
-    tailRoot: [19, 46], tailTip: [9, 35.5], lobes: [[2, 31.5], [11, 27.5]], tailFront: false,
-    fin: [49, 46.5], finRest: 40, finLen: 4.5,
-    fin2: [15, 46], fin2Rest: 160,
-    belly: [56, 50, 6, 9],
-    head: [31, 21], eyes: [43, 35],
+    cx: 32, cy: 37.5, ry: 20.5, rx: 19.5,
+    tailRoot: [17, 42], tailTip: [9, 32.5], lobes: [[3, 28], [11, 24.5]], tailFront: false,
+    fin: [50.5, 47], finRest: 40, finLen: 4.5,
+    fin2: [14, 47], fin2Rest: 160,
+    belly: [57, 50, 6, 9],
+    head: [30.5, 17], eyes: [43, 35],
   },
 };
 
@@ -193,8 +193,8 @@ export function drawWhaleFrame(S: number, dir: WhaleDir, pose: Pose): WhaleFrame
   const pc = new PixelCanvas(S, S);
   const kind = new Uint8Array(S * S);
   const tone = new Uint8Array(S * S);
-  const C = { out: rgba(P.bOut), d: rgba(P.b1), m: rgba(P.b2), l: rgba(P.b3), w: rgba(P.bBelly) };
-  const RAMP = [C.d, C.m, C.l, C.w];
+  const C = { out: rgba(P.bOut), d: rgba(P.b1), m: rgba(P.b2), l: rgba(P.b3), w: rgba(P.bBelly), ws: rgba(P.bShade) };
+  const RAMP = [C.d, C.m, C.l, C.w, C.ws];
 
   // pose transform: target(design) = G + R(tilt) * diag(sx, sy) * (p - G) + (0, dy)
   const toLocal = (x: number, y: number): [number, number] => {
@@ -223,11 +223,11 @@ export function drawWhaleFrame(S: number, dir: WhaleDir, pose: Pose): WhaleFrame
       const [qx, qy] = toLocal((i + 0.5) / f, (j + 0.5) / f);
       let k = K_NONE, t = 0;
 
-      // Body: superellipse "mochi" — dome on top, wider and flatter toward the bottom.
+      // Body: a plump, almost perfect sphere (mascot), just slightly settled at the contact point.
       const b = (qy - g.cy) / g.ry;
-      const rxy = g.rx * (1 + 0.13 * Math.max(-1, Math.min(1, b)));
+      const rxy = g.rx * (1 + 0.03 * Math.max(-1, Math.min(1, b)));
       const a = (qx - g.cx) / rxy;
-      const p = b < 0 ? 2 : 2 + 1.4 * Math.min(1, b);
+      const p = b < 0 ? 2 : 2 + 0.5 * Math.min(1, b);
       const e = Math.pow(Math.abs(a), p) + Math.pow(Math.abs(b), p);
       const inBody = e <= 1 && qy <= GY - 0.4;
       let bnx = 0, bny = 0;
@@ -239,19 +239,21 @@ export function drawWhaleFrame(S: number, dir: WhaleDir, pose: Pose): WhaleFrame
       // Tail (rotated around its root by pose.tail).
       const [tq0, tq1] = rot(qx - trx, qy - try_, -pose.tail * side);
       const tx = tq0 + trx, ty = tq1 + try_;
-      let tailN = capsule(tx, ty, trx, try_, g.tailTip[0], g.tailTip[1], 5, 2.4);
-      if (!tailN) tailN = capsule(tx, ty, g.tailTip[0], g.tailTip[1], g.lobes[0][0], g.lobes[0][1], 3.3, 1.4);
-      if (!tailN) tailN = capsule(tx, ty, g.tailTip[0], g.tailTip[1], g.lobes[1][0], g.lobes[1][1], 3.3, 1.4);
+      let tailN = capsule(tx, ty, trx, try_, g.tailTip[0], g.tailTip[1], 5.5, 3.2);
+      if (!tailN) tailN = capsule(tx, ty, g.tailTip[0], g.tailTip[1], g.lobes[0][0], g.lobes[0][1], 2.6, 3.3);
+      if (!tailN) tailN = capsule(tx, ty, g.tailTip[0], g.tailTip[1], g.lobes[1][0], g.lobes[1][1], 2.6, 3.3);
 
-      const finN = capsule(qx, qy, g.fin[0], g.fin[1], finTip[0], finTip[1], 3.0, 2.6);
+      const finN = capsule(qx, qy, g.fin[0], g.fin[1], finTip[0], finTip[1], 3.0, 2.9);
       const fin2N = capsule(qx, qy, g.fin2[0], g.fin2[1], fin2Tip[0], fin2Tip[1], 2.6, 1.9);
 
       const bodyTone = () => {
         const I = lightOf(bnx, bny);
-        let tn = band(I, 0.62, -0.08);
-        if (b > 0.86) tn = 0; // contact shadow at the base
-        // cool rim light on the shadow side (lower right), one band lighter
-        if (tn === 0 && bnx > 0.55 && bny > -0.2 && bny < 0.75 && Math.hypot(bnx, bny) > 0.9) tn = 1;
+        let tn = band(I, 0.56, -0.3);
+        if (b > 0.9) tn = 0; // contact shadow at the base
+        // glossy, slightly translucent rim: a lighter band just inside the silhouette away from the key light
+        const rr = Math.hypot(bnx, bny), away = bnx * 0.55 + bny * 0.6;
+        if (rr > 0.93 && away > 0.15 && b < 0.85) tn = 2;
+        else if (rr > 0.84 && away > 0.1 && tn === 0 && b < 0.85) tn = 1;
         return tn;
       };
 
@@ -263,12 +265,13 @@ export function drawWhaleFrame(S: number, dir: WhaleDir, pose: Pose): WhaleFrame
         const ba = (qx - ex) / erx, bb = (qy - ey) / ery;
         if (ba * ba + bb * bb <= 1) {
           k = K_BELLY;
-          const I = lightOf(bnx, bny);
-          t = I < -0.12 || b > 0.9 ? 2 : 3;
+          // pearl white with a faint cool shade toward the bottom
+          t = bb > 0.45 || b > 0.86 ? 4 : 3;
         }
-        // glossy highlight on the top-left of the head
-        const ha = (qx - (g.cx - 7.5)) / 2.4, hb = (qy - (g.cy - 12)) / 1.6;
-        if (ha * ha + hb * hb <= 1) t = 3;
+        // big soft specular highlight on the upper-left + a crisp white spot
+        const ha = (qx - (g.cx - 8)) / 5.2, hb = (qy - (g.cy - 11.5)) / 3.2;
+        const hd = ha * ha + hb * hb;
+        if (hd <= 1 && t < 3) t = hd < 0.28 ? 3 : 2;
       }
       if (g.tailFront && tailN) { k = K_TAIL; t = band(lightOf(tailN[0], tailN[1]), 0.5, 0.0); }
       if (finN) { k = K_FIN; t = band(lightOf(finN[0] * 0.9, finN[1] * 0.9), 0.62, 0.12); }
@@ -303,11 +306,11 @@ export function drawWhaleFrame(S: number, dir: WhaleDir, pose: Pose): WhaleFrame
   }
   for (let s = 0; s < sep.length; s += 2) { pc.px[sep[s]] = sep[s + 1]; }
 
-  // Belly rim: a soft light-blue line where the belly meets the blue body (keeps it readable on all variants).
+  // Belly edge: a 1px cool shade where the belly meets the blue body (soft, keeps the oval readable).
   if (!small) {
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       if (kind[y * S + x] !== K_BELLY || tone[y * S + x] !== 3) continue;
-      if (at(x, y - 1) === K_BODY || at(x - 1, y) === K_BODY) pc.px[y * S + x] = C.l;
+      if (at(x, y - 1) === K_BODY) pc.px[y * S + x] = C.ws;
     }
   }
 
@@ -341,125 +344,114 @@ export function drawWhaleFrame(S: number, dir: WhaleDir, pose: Pose): WhaleFrame
   return { pc, anchors: { head: tt(g.head), eyes: tt(g.eyes), fin: tt(finTip) } };
 }
 
-/** Back (NE) view details: blowhole, cheek blush peeking out on the right edge. */
-function drawBack(pc: PixelCanvas, S: number, toTarget: (x: number, y: number) => [number, number], C: Record<'out' | 'd' | 'm' | 'l' | 'w', number>): void {
-  const big = S >= 64;
-  // blowhole: a short straight slit on top of the head (straight so it never reads as a closed eye)
-  if (S >= 48) {
-    const [hx, hy] = toTarget(37, 22.5);
-    const x = Math.round(hx), y = Math.round(hy);
-    pc.set(x, y, C.d); pc.set(x + 1, y, C.d);
-  }
-  // cheek blush sliver near the right silhouette
-  const [bx, by] = toTarget(49.5, 42.5);
-  const px = Math.round(bx), py = Math.round(by);
-  if (S >= 48) {
-    const w = big ? 3 : 2;
-    for (let i = 0; i < w; i++) if (pc.alpha(px + i + 1, py) && pc.get(px + i + 1, py) !== C.out) pc.set(px + i, py, rgba(P.c2));
-    if (big) pc.set(px + 1, py, rgba(P.c0));
-  }
+/** Back (NE) view details: the spout is a separate layer, the back stays clean and glossy. */
+function drawBack(_pc: PixelCanvas, _S: number, _t: (x: number, y: number) => [number, number], _C: Record<string, number>): void {
+  // intentionally empty: no blowhole slit / blush — the animated spout layer marks the top of the head
 }
 
-/** Eyes, blush and mouth for the front (SE) view, placed with size-aware pixel rules. */
+/** Mascot face for the front (SE) view: large glossy oval eyes set wide, a simple curved smile. */
 function drawFace(pc: PixelCanvas, S: number, pose: Pose, toTarget: (x: number, y: number) => [number, number]): void {
   const f = S / 64;
-  const dark = rgba(P.n0), white = rgba(P.n6), lid = rgba(P.n0), pink = rgba(P.c2), pinkD = rgba(P.c0), mouthIn = rgba(P.c1);
-  const ew = Math.max(2, Math.round(3.2 * f)), eh = Math.max(2, Math.round(4.2 * f));
-  const eyes: [number, number][] = [[35.5, 37], [46.5, 37]];
+  const dark = rgba(P.n0), white = rgba(P.n6), glint2 = rgba(P.n3), mouthIn = rgba(P.n1), tongue = rgba(P.c1);
   const big = S >= 64;
+  const ew = Math.max(2, Math.round(4.4 * f)), eh = Math.max(2, Math.round(6.2 * f));
+  const eyes: [number, number][] = [[33.25, 35.5], [47.25, 35.5]];
+
+  const oval = (x0: number, y0: number, w: number, h: number) => {
+    pc.rect(x0, y0, w, h, dark);
+    if (w >= 4 && h >= 5) { // round the four corners
+      for (const [x, y] of [[x0, y0], [x0 + w - 1, y0], [x0, y0 + h - 1], [x0 + w - 1, y0 + h - 1]] as const) {
+        const src = x === x0 ? pc.get(x - 1, y) : pc.get(x + 1, y);
+        pc.set(x, y, src || 0);
+      }
+    }
+  };
 
   for (const [ex, ey] of eyes) {
     const [cx, cy] = toTarget(ex, ey);
     const x0 = Math.round(cx - ew / 2), y0 = Math.round(cy - eh / 2);
     switch (pose.eyes) {
       case 'closed': {
-        // downward arc (peaceful)
-        const y = y0 + eh - 2;
-        if (S >= 48) { pc.set(x0 - 1, y - 1, lid); pc.hline(x0, x0 + ew - 1, y, lid); pc.set(x0 + ew, y - 1, lid); }
-        else pc.hline(x0, x0 + ew - 1, y, lid);
+        // peaceful downward arc
+        const y = y0 + eh - 3;
+        if (S >= 48) { pc.set(x0, y, dark); pc.hline(x0 + 1, x0 + ew - 2, y + 1, dark); pc.set(x0 + ew - 1, y, dark); }
+        else pc.hline(x0, x0 + ew - 1, y, dark);
         break;
       }
       case 'happy': {
         // upward arc ^ ^
         const y = y0 + 1;
-        if (S >= 48) { pc.set(x0 - 1, y + 1, dark); pc.hline(x0, x0 + ew - 1, y, dark); pc.set(x0 + ew, y + 1, dark); }
+        if (S >= 48) { pc.set(x0, y + 1, dark); pc.hline(x0 + 1, x0 + ew - 2, y, dark); pc.set(x0 + ew - 1, y + 1, dark); if (big) { pc.set(x0 - 1, y + 2, dark); pc.set(x0 + ew, y + 2, dark); } }
         else pc.hline(x0, x0 + ew - 1, y, dark);
         break;
       }
-      case 'half':
-        pc.rect(x0, y0 + Math.ceil(eh / 2), ew, Math.floor(eh / 2), dark);
-        pc.hline(x0 - (big ? 1 : 0), x0 + ew - 1 + (big ? 1 : 0), y0 + Math.ceil(eh / 2) - 1, lid);
-        if (big) pc.set(x0, y0 + Math.ceil(eh / 2), white);
+      case 'half': {
+        const top = y0 + Math.floor(eh / 2);
+        oval(x0, top, ew, eh - Math.floor(eh / 2));
+        pc.hline(x0, x0 + ew - 1, top, dark);
+        if (big) pc.set(x0 + 1, top + 1, white);
         break;
+      }
       case 'sad':
-        pc.rect(x0, y0 + 1, ew, eh - 1, dark);
-        pc.set(x0, y0 + 1, white);
+        oval(x0, y0 + 1, ew, eh - 1);
+        if (big) { pc.rect(x0 + 1, y0 + 2, 2, 2, white); }
+        else pc.set(x0, y0 + 1, white);
         if (S >= 48) {
-          const inner = ex < 41 ? 1 : -1; // brows slanting up toward the face center
-          if (inner > 0) { pc.set(x0 + ew - 1, y0 - 2, lid); pc.set(x0, y0 - 1, lid); }
-          else { pc.set(x0, y0 - 2, lid); pc.set(x0 + ew - 1, y0 - 1, lid); }
+          const inner = ex < 40 ? 1 : -1; // brows slanting up toward the face center
+          if (inner > 0) { pc.set(x0 + ew - 1, y0 - 2, dark); pc.set(x0 + ew - 2, y0 - 2, dark); pc.set(x0, y0 - 1, dark); }
+          else { pc.set(x0, y0 - 2, dark); pc.set(x0 + 1, y0 - 2, dark); pc.set(x0 + ew - 1, y0 - 1, dark); }
         }
         break;
-      case 'wide':
-        pc.rect(x0, y0 - 1, ew, eh + 1, dark);
-        if (big) { pc.set(x0, y0 - 1, 0); pc.set(x0 + ew - 1, y0 - 1, 0); pc.set(x0, y0 + eh - 1, 0); pc.set(x0 + ew - 1, y0 + eh - 1, 0); }
-        pc.set(x0 + (big ? 1 : 0), y0, white);
-        if (big) pc.set(x0 + ew - 2, y0 + eh - 2, white);
-        restore(pc, x0, y0 - 1, ew, eh + 1, toTarget);
-        break;
       case 'look':
-        pc.rect(x0, y0 - 1, ew, eh - 1, dark);
-        if (ew >= 3 && eh >= 4) { pc.set(x0, y0 - 1, 0); pc.set(x0 + ew - 1, y0 - 1, 0); restore(pc, x0, y0 - 1, ew, eh - 1, toTarget); }
-        pc.set(x0 + ew - 1 - (ew >= 3 ? 1 : 0), y0, white);
+        oval(x0, y0 - 1, ew, eh);
+        if (big) pc.rect(x0 + ew - 3, y0, 2, 2, white); else pc.set(x0 + ew - 1, y0, white);
+        break;
+      case 'wide':
+        oval(x0 - (big ? 1 : 0), y0 - 1, ew + (big ? 1 : 0), eh + 1);
+        if (big) { pc.rect(x0, y0, 2, 2, white); pc.set(x0 + ew - 2, y0 + eh - 2, glint2); }
+        else pc.set(x0, y0, white);
         break;
       default:
-        // tiny vertical oval + 1px glint
-        pc.rect(x0, y0, ew, eh, dark);
-        if (ew >= 3 && eh >= 4) { pc.set(x0, y0, 0); pc.set(x0 + ew - 1, y0, 0); pc.set(x0, y0 + eh - 1, 0); pc.set(x0 + ew - 1, y0 + eh - 1, 0); restore(pc, x0, y0, ew, eh, toTarget); }
-        pc.set(x0 + (ew >= 3 ? 1 : 0), y0 + (eh >= 4 ? 1 : 0), white);
-        if (S >= 80) pc.set(x0 + ew - 2, y0 + eh - 2, rgba(P.n2));
+        // large glossy oval: 2x2 white glint upper-left + a small soft glint lower-right
+        oval(x0, y0, ew, eh);
+        if (big) { pc.rect(x0 + 1, y0 + 1, 2, 2, white); pc.set(x0 + ew - 2, y0 + eh - 2, glint2); }
+        else pc.set(x0 + (ew >= 3 ? 1 : 0), y0 + (eh >= 3 ? 1 : 0), white);
     }
   }
 
-  // Blush: soft pink ovals under the outer corners of the eyes.
-  for (const [bx, by] of [[32, 41.5], [49.5, 41.5]] as const) {
-    const [cx, cy] = toTarget(bx, by);
-    const x = Math.round(cx), y = Math.round(cy);
-    if (S >= 80) { pc.hline(x - 2, x + 2, y, pink); pc.hline(x - 1, x + 1, y + 1, pink); pc.hline(x - 1, x + 1, y - 1, pink); pc.set(x, y, pinkD); }
-    else if (S >= 64) { pc.hline(x - 2, x + 1, y, pink); pc.hline(x - 1, x, y + 1, pink); pc.set(x, y, pinkD); }
-    else if (S >= 48) { pc.set(x - 1, y, pink); pc.set(x, y, pink); }
-    else pc.set(x, y, pink);
-  }
-
-  // Mouth
+  // Mouth: a simple wide curved smile between the eyes (mascot), open with a pink tongue when happy.
   {
-    const [cx, cy] = toTarget(41, 41.5);
+    const [cx, cy] = toTarget(40.25, 41.3);
     const x = Math.round(cx), y = Math.round(cy);
+    const smile = () => {
+      if (big) { pc.set(x - 3, y, dark); pc.set(x - 2, y + 1, dark); pc.hline(x - 1, x + 1, y + 2, dark); pc.set(x + 2, y + 1, dark); pc.set(x + 3, y, dark); }
+      else if (S >= 48) { pc.set(x - 2, y, dark); pc.hline(x - 1, x + 1, y + 1, dark); pc.set(x + 2, y, dark); }
+      else pc.set(x, y, dark);
+    };
     switch (pose.mouth) {
-      case 'smile':
-        if (S >= 64) { pc.set(x - 1, y, dark); pc.set(x, y + 1, dark); pc.set(x + 1, y, dark); }
-        else if (S >= 48) { pc.set(x - 1, y, dark); pc.set(x, y + 1, dark); pc.set(x + 1, y, dark); }
-        else pc.set(x, y, dark);
-        break;
+      case 'smile': smile(); break;
       case 'grin':
-        if (S >= 64) { pc.hline(x - 2, x + 2, y, dark); pc.hline(x - 1, x + 1, y + 1, dark); pc.set(x, y + 1, mouthIn); pc.hline(x - 1, x + 1, y + 2, dark); pc.set(x - 1, y + 1, dark); pc.set(x + 1, y + 1, dark); pc.set(x, y + 1, mouthIn); }
-        else if (S >= 48) { pc.hline(x - 1, x + 1, y, dark); pc.set(x, y + 1, dark); }
-        else pc.set(x, y, dark);
-        break;
       case 'open':
-        if (S >= 64) { pc.hline(x - 1, x + 1, y, dark); pc.set(x - 1, y + 1, dark); pc.set(x, y + 1, mouthIn); pc.set(x + 1, y + 1, dark); pc.set(x, y + 2, dark); }
-        else if (S >= 48) { pc.hline(x - 1, x + 1, y, dark); pc.set(x, y + 1, dark); }
-        else { pc.set(x, y, dark); pc.set(x, y + 1, dark); }
+        if (big) {
+          const w = pose.mouth === 'grin' ? 3 : 2;
+          pc.hline(x - w, x + w, y, dark);
+          pc.hline(x - w, x + w, y + 1, mouthIn); pc.set(x - w, y + 1, dark); pc.set(x + w, y + 1, dark);
+          pc.hline(x - w + 1, x + w - 1, y + 2, tongue); pc.set(x - w + 1, y + 2, dark); pc.set(x + w - 1, y + 2, dark);
+          pc.hline(x - w + 2, x + w - 2, y + 3, dark);
+          if (w === 2) { pc.set(x - 1, y + 2, dark); pc.set(x + 1, y + 2, dark); pc.set(x, y + 2, tongue); }
+        } else if (S >= 48) { pc.hline(x - 1, x + 1, y, dark); pc.set(x, y + 1, tongue); }
+        else pc.set(x, y, dark);
         break;
       case 'o':
-        if (S >= 64) { pc.set(x, y, dark); pc.set(x - 1, y + 1, dark); pc.set(x + 1, y + 1, dark); pc.set(x, y + 2, dark); pc.set(x, y + 1, mouthIn); }
+        if (big) { pc.hline(x - 1, x + 1, y, dark); pc.set(x - 2, y + 1, dark); pc.set(x + 2, y + 1, dark); pc.hline(x - 1, x + 1, y + 1, mouthIn); pc.set(x, y + 1, tongue); pc.hline(x - 1, x + 1, y + 2, dark); }
         else pc.set(x, y, dark);
         break;
       case 'flat':
-        if (S >= 48) pc.hline(x - 1, x + 1, y, dark); else pc.set(x, y, dark);
+        if (S >= 48) pc.hline(x - 2, x + 2, y + 1, dark); else pc.set(x, y, dark);
         break;
       case 'frown':
-        if (S >= 48) { pc.set(x - 1, y + 1, dark); pc.set(x, y, dark); pc.set(x + 1, y + 1, dark); }
+        if (big) { pc.set(x - 3, y + 2, dark); pc.set(x - 2, y + 1, dark); pc.hline(x - 1, x + 1, y, dark); pc.set(x + 2, y + 1, dark); pc.set(x + 3, y + 2, dark); }
+        else if (S >= 48) { pc.set(x - 1, y + 1, dark); pc.set(x, y, dark); pc.set(x + 1, y + 1, dark); }
         else pc.set(x, y, dark);
         break;
       default:
@@ -467,10 +459,10 @@ function drawFace(pc: PixelCanvas, S: number, pose: Pose, toTarget: (x: number, 
   }
 
   if (pose.tear) {
-    const [cx, cy] = toTarget(48, 41.5);
+    const [cx, cy] = toTarget(49, 41.5);
     const x = Math.round(cx), y = Math.round(cy);
-    pc.set(x, y, rgba(P.o7)); pc.set(x, y + 1, rgba(P.o6));
-    if (S >= 48) { pc.set(x - 1, y + 2, rgba(P.o6)); pc.set(x, y + 2, rgba(P.o5)); pc.set(x + 1, y + 2, rgba(P.o6)); }
+    pc.set(x, y, rgba(P.i4)); pc.set(x, y + 1, rgba(P.i3));
+    if (S >= 48) { pc.set(x - 1, y + 2, rgba(P.i3)); pc.set(x, y + 2, rgba(P.i2)); pc.set(x + 1, y + 2, rgba(P.i3)); }
   }
 }
 
@@ -527,6 +519,73 @@ export function buildWhaleFrames(S: number): FrameSpec[] {
         const { pc, anchors } = drawWhaleFrame(S, dir, pose);
         out.push({ name: whaleFrame(anim, dir, i), pc, pivot, data: { anchors } });
       });
+    }
+  }
+  out.push(...buildSpoutFrames(S));
+  return out;
+}
+
+// ---- signature water spout (separate layer, anchored at the `head` point; hidden under hats) ----
+
+export type SpoutKind = 'idle' | 'big' | 'tiny';
+export const SPOUT_FRAMES = 4;
+export const SPOUT_FPS: Record<SpoutKind, number> = { idle: 5, big: 10, tiny: 2 };
+
+/** Frame name of a spout frame inside the whale atlas. */
+export function spoutFrame(kind: SpoutKind, i: number): string {
+  return `whale-base/spout_${kind}/${String(i).padStart(2, '0')}`;
+}
+
+/** Rasterizes one spout frame: stem + two curling arcs + droplets in translucent cyan, white glints. */
+function drawSpout(S: number, kind: SpoutKind, phase: number): PixelCanvas {
+  const f = S / 64;
+  const W = Math.round(30 * f), H = Math.round(26 * f);
+  const pc = new PixelCanvas(W, H);
+  const bx = W / 2, by = H - 0.5;
+  const s = kind === 'big' ? 1.45 : kind === 'tiny' ? 0.55 : 1;
+  const bob = [0, 0.7, 1.2, 0.6][phase] * s;
+  const h = 6 * s + bob;
+  const shapes: [number, number, number, number, number, number][] = [
+    [0, 0, 0, -h, 1.6, 1.1],
+    [0, -h, -3.8 * s, -h - 2.2 * s, 1.2, 1.4], [-3.8 * s, -h - 2.2 * s, -6 * s, -h + 1.4 * s + bob * 0.3, 1.4, 1.15],
+    [0, -h, 3.8 * s, -h - 2.2 * s, 1.2, 1.4], [3.8 * s, -h - 2.2 * s, 6 * s, -h + 1.4 * s + bob * 0.3, 1.4, 1.15],
+  ];
+  const drops: [number, number, number][] = kind === 'tiny' ? [] : [
+    [-2.6 * s, -h - 4.6 * s - phase * 0.5, 0.9], [2.8 * s, -h - 4.2 * s - ((phase + 2) % 4) * 0.5, 0.85],
+    [-7.2 * s, -h + 4 * s + phase * 0.8, 0.75], [7.4 * s, -h + 3.6 * s + ((phase + 1) % 4) * 0.8, 0.75],
+  ];
+  if (kind === 'big') drops.push([0, -h - 6.5 * s - phase * 0.6, 1], [-5 * s, -h - 5 * s, 0.8], [5.2 * s, -h - 5.4 * s, 0.8]);
+  const inside = (ux: number, uy: number) => {
+    for (const [ax, ay, cx, cy, ra, rb] of shapes) if (capsule(ux, uy, ax, ay, cx, cy, ra, rb)) return true;
+    for (const [dx, dy, r] of drops) if (Math.hypot(ux - dx, uy - dy) <= r) return true;
+    return false;
+  };
+  const mask = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (inside((x + 0.5 - bx) / f, (y + 0.5 - by) / f)) mask[y * W + x] = 1;
+  }
+  const fill = rgba(P.i4), edge = rgba(P.i3), out = rgba(P.i2), glint = rgba(P.n6);
+  const m = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : mask[y * W + x]);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (m(x, y)) {
+      const rim = !m(x + 1, y) || !m(x, y + 1);
+      pc.px[y * W + x] = rim ? edge : fill;
+      if (!m(x - 1, y) && !m(x, y - 1) && S >= 64) pc.px[y * W + x] = glint;
+    } else if (m(x - 1, y) || m(x, y - 1) || m(x + 1, y) || m(x, y + 1)) {
+      // thin outline only on the lower/right side so the water stays light and translucent-looking
+      if (m(x - 1, y) || m(x, y - 1)) pc.px[y * W + x] = out;
+    }
+  }
+  return pc;
+}
+
+/** Spout frames (all kinds) at size S; pivot = base of the stem, placed on the `head` anchor. */
+export function buildSpoutFrames(S: number): FrameSpec[] {
+  const out: FrameSpec[] = [];
+  for (const kind of ['idle', 'big', 'tiny'] as const) {
+    for (let i = 0; i < SPOUT_FRAMES; i++) {
+      const pc = drawSpout(S, kind, i);
+      out.push({ name: spoutFrame(kind, i), pc, pivot: [Math.round(pc.w / 2), pc.h - 1] });
     }
   }
   return out;

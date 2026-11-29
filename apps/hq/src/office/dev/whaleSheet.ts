@@ -28,6 +28,7 @@ const COLS: [string, number][] = [
 ];
 
 const FIN_ANIMS = new Set(['idle', 'walk', 'talk', 'raise_fin', 'celebrate', 'sad']);
+const HATS = new Set(['cap', 'beanie', 'captain-hat']);
 
 export function buildWhaleSheet(S = WHALE_SIZE): PixelCanvas {
   const frames = new Map<string, FrameSpec>();
@@ -64,6 +65,12 @@ export function buildWhaleSheet(S = WHALE_SIZE): PixelCanvas {
       const [px, py] = a.pivot ?? [0, 0];
       sheet.blit(a.pc, ox + anchors[slot][0] - px, oy + anchors[slot][1] - py);
     };
+    // signature spout (hidden under hats)
+    if (!combo.head || !HATS.has(combo.head)) {
+      const kind = anim === 'sleep' ? 'tiny' : anim === 'celebrate' ? 'big' : 'idle';
+      const sp = frames.get(`whale-base/spout_${kind}/0${(ox / cell | 0) % 4}`);
+      if (sp) sheet.blit(sp.pc, ox + anchors.head[0] - sp.pivot![0], oy + anchors.head[1] - sp.pivot![1]);
+    }
     put('eyes', combo.eyes); put('head', combo.head); put('fin', combo.fin);
   };
 

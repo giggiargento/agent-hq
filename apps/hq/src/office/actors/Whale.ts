@@ -5,7 +5,7 @@
 
 import Phaser from 'phaser';
 import type { BubbleIcon, OfficeAgent } from '../contract';
-import { WHALE_ANIMS, type WhaleAnim, type WhaleDir } from '../assets/whale';
+import { WHALE_ANIMS, SPOUT_FPS, SPOUT_FRAMES, spoutFrame, type SpoutKind, type WhaleAnim, type WhaleDir } from '../assets/whale';
 import { animKey, ensureWhaleVariant, type BodyVariant } from '../assets/index';
 import { ensureBubbleTexture, ensureNameTag, ensureStatusBadge } from '../assets/ui';
 import { characterDepth } from '../systems/depth';
@@ -32,6 +32,8 @@ export interface WhaleHost {
 }
 
 const FIN_VISIBLE = new Set<WhaleAnim>(['idle', 'walk', 'talk', 'raise_fin', 'celebrate', 'sad']);
+/** Head items that cover the top of the head (the spout is hidden under them). */
+const HATS = new Set(['cap', 'beanie', 'captain-hat']);
 const SPEED = 2.4; // cells per second
 const STROLL_SPEED = 0.9;
 
@@ -48,6 +50,8 @@ export class Whale {
   readonly container: Phaser.GameObjects.Container;
   private readonly shadow: Phaser.GameObjects.Image;
   private readonly body: Phaser.GameObjects.Sprite;
+  private readonly spout: Phaser.GameObjects.Sprite;
+  private spoutKind: SpoutKind | '' = '';
   private readonly accHead: Phaser.GameObjects.Image;
   private readonly accEyes: Phaser.GameObjects.Image;
   private readonly accFin: Phaser.GameObjects.Image;
@@ -92,10 +96,17 @@ export class Whale {
     this.u = startCell[0] + 0.5; this.v = startCell[1] + 0.5;
     this.shadow = s.add.image(0, 0, 'world-ui', 'shadow').setAlpha(0.35);
     this.body = s.add.sprite(0, 0, 'whale-base', 'whale-base/idle_se/00');
+    this.spout = s.add.sprite(0, 0, 'whale-base', spoutFrame('idle', 0)).setVisible(false);
+    for (const k of ['idle', 'big', 'tiny'] as const) {
+      const key = `whale-spout-${k}`;
+      if (!s.anims.exists(key)) {
+        s.anims.create({ key, frames: Array.from({ length: SPOUT_FRAMES }, (_, i) => ({ key: 'whale-base', frame: spoutFrame(k, i) })), frameRate: SPOUT_FPS[k], repeat: -1 });
+      }
+    }
     this.accEyes = s.add.image(0, 0, 'accessories', 'eyes-glasses/se').setVisible(false);
     this.accHead = s.add.image(0, 0, 'accessories', 'head-headset/se').setVisible(false);
     this.accFin = s.add.image(0, 0, 'accessories', 'fin-mug/se').setVisible(false);
-    this.container = s.add.container(0, 0, [this.shadow, this.body, this.accEyes, this.accHead, this.accFin]);
+    this.container = s.add.container(0, 0, [this.shadow, this.body, this.spout, this.accEyes, this.accHead, this.accFin]);
     host.world.add(this.container);
 
     this.ring = s.add.sprite(0, 0, 'world-ui', 'selection-ring/0').setVisible(false);
@@ -140,7 +151,7 @@ export class Whale {
   tagH(): number { return this.tag.height; }
   hasBubble(): boolean { return this.bubbleKey !== '' && !this.host.frozen; }
   bubbleX0(): number { return this.feetX + 4 - 9.5; }
-  bubbleY1(): number { return this.feetY - Math.round(this.lift) - 58; }
+  bubbleY1(): number { return this.feetY - Math.round(this.lift) - 70; }
   bubbleW(): number { return this.bubbleImg.width; }
   bubbleH(): number { return this.bubbleImg.height; }
   hasBadge(): boolean { return this.badge.visible; }
@@ -166,8 +177,9 @@ export class Whale {
       this.ring.setTint(tint);
       this.arrow.setTint(tint);
     }
-    this.container.setAlpha(agent.enabled ? 1 : 0.62);
-    if (agent.enabled) this.body.clearTint(); else this.body.setTint(0x9aa4c8);
+    // Never translucent: a disabled agent sleeps at its desk fully opaque, only very slightly desaturated.
+    this.container.setAlpha(1);
+    if (agent.enabled) this.body.clearTint(); else this.body.setTint(0xe2e8f4);
   }
 
   private curAnimOr(a: WhaleAnim): WhaleAnim { return this.curAnim ?? a; }
@@ -300,10 +312,24 @@ export class Whale {
     const anim = this.curAnim ?? 'idle';
     const finItem = this.forcedFin && (anim === 'sip' || anim === 'read') ? this.forcedFin : FIN_VISIBLE.has(anim) ? a.fin : undefined;
     set(this.accFin, 'fin', finItem);
+    this.updateSpout(anim, a.head);
+  }
+
+  /** Signature water spout: hidden under hats, tiny while sleeping, a big splash when celebrating. */
+  private updateSpout(anim: WhaleAnim, head: string | undefined): void {
+    const hidden = !!head && HATS.has(head);
+    this.spout.setVisible(!hidden);
+    if (hidden) return;
+    const kind: SpoutKind = anim === 'sleep' ? 'tiny' : anim === 'celebrate' ? 'big' : 'idle';
+    if (kind === this.spoutKind) return;
+    this.spoutKind = kind;
+    if (this.host.reducedMotion) { this.spout.anims.stop(); this.spout.setFrame(spoutFrame(kind, 0)); return; }
+    this.spout.play(`whale-spout-${kind}`);
+    if (this.host.frozen) this.spout.anims.pause();
   }
 
   /** Refresh accessories after sandbox toggles. */
-  refreshAvatar(): void { this.avatarSig = ''; this.setAgent(this.agent); this.updateAccessoryFrames(this.curAnimDir as WhaleDir || 'se'); }
+  refreshAvatar(): void { this.spoutKind = ''; this.avatarSig = ''; this.setAgent(this.agent); this.updateAccessoryFrames(this.curAnimDir as WhaleDir || 'se'); }
 
   showBubble(icon: BubbleIcon, text: string | undefined, now: number): void {
     this.transient = { key: ensureBubbleTexture(this.host.self, icon, text), until: now + 3500 };
@@ -338,7 +364,7 @@ export class Whale {
   setSelected(on: boolean): void { this.selected = on; }
 
   setFrozen(on: boolean): void {
-    if (on) this.body.anims.pause(); else this.body.anims.resume();
+    if (on) { this.body.anims.pause(); this.spout.anims.pause(); } else { this.body.anims.resume(); this.spout.anims.resume(); }
     this.pauseIcon.setVisible(on);
   }
 
@@ -377,7 +403,7 @@ export class Whale {
     this.hoverRing.setVisible(this.hovered && !this.selected);
     this.arrow.setVisible(this.selected);
     if (this.selected) {
-      const top = this.bubbleImg.visible ? this.bubbleImg.y - 26 : this.feetY - Math.round(this.lift) - 62;
+      const top = this.bubbleImg.visible ? this.bubbleImg.y - 26 : this.feetY - Math.round(this.lift) - 80;
       this.arrow.setPosition(this.feetX, top + (h.reducedMotion ? 0 : Math.round(Math.sin(now / 220) * 2)));
     }
   }
@@ -419,13 +445,14 @@ export class Whale {
       this.accHead.setPosition(anchors.head[0] - px, anchors.head[1] - py);
       this.accEyes.setPosition(anchors.eyes[0] - px, anchors.eyes[1] - py);
       this.accFin.setPosition(anchors.fin[0] - px, anchors.fin[1] - py);
+      this.spout.setPosition(anchors.head[0] - px, anchors.head[1] - py + 1);
     }
     this.ring.setPosition(fx, fy);
     this.hoverRing.setPosition(fx, fy);
     this.tag.setPosition(fx, fy + 6 + this.tagDrop);
-    const headY = fy - lift - 56;
+    const headY = fy - lift - 68; // above the round head + spout
     this.bubbleImg.setPosition(fx + 4, headY - 2 - this.bubbleLift);
-    this.badge.setPosition(fx + 18, headY + 8);
+    this.badge.setPosition(fx + 18, headY + 18);
     this.pauseIcon.setPosition(fx, headY - 2);
   }
 

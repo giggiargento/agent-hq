@@ -1,11 +1,12 @@
-// Official 36-color palette of the Underwater Office (PIXEL-ART-SPEC §2) plus the reserved body ramp.
-// Every procedural asset must draw with these colors only (body variants are produced by ramp swap).
+// Official palette of the Underwater Office (PIXEL-ART-SPEC §2) plus the reserved body ramp.
+// The cool tones are built on the Whalemate Design System blues (primary / secondary / info families);
+// warm accents (lamps, wood, corals, blush) keep the scene cozy. Body variants are produced by ramp swap.
 
 export const P = {
-  // Deep ocean
-  o0: '#0B1030', o1: '#121A4A', o2: '#1B2B6B', o3: '#23408F', o4: '#2F5FB8', o5: '#3E86D6', o6: '#5CB3EA', o7: '#9BDCF5',
-  // Water & algae
-  w0: '#0F5E6B', w1: '#1A8C8C', w2: '#39C2B0', w3: '#8EF0D8', g0: '#2E7D4F', g1: '#5DBB63',
+  // Deep ocean — Whalemate primary/secondary blues (o1, o4 derived in-betweens)
+  o0: '#00103D', o1: '#06155E', o2: '#091A7A', o3: '#1939B7', o4: '#2453D6', o5: '#0266F2', o6: '#89B3F8', o7: '#E3EFFF',
+  // Water (Whalemate info / cyan family) & algae
+  w0: '#003768', w1: '#006C9C', w2: '#00B8D9', w3: '#7DDFF0', g0: '#2E7D4F', g1: '#5DBB63',
   // Coral & violet
   v0: '#3A1F5C', v1: '#5A2A7A', v2: '#8A3FB0', v3: '#C46BE0', c0: '#F08AC8', c1: '#FF6F91', c2: '#FFB3C7',
   // Warm light
@@ -13,25 +14,30 @@ export const P = {
   // Wood
   d0: '#3B2422', d1: '#6B4130', d2: '#A8704A', d3: '#D39A68',
   // Neutrals
-  n0: '#14162A', n1: '#2C3150', n2: '#4A5275', n3: '#7A84A8', n4: '#B4BEDC', n5: '#E4ECF7', n6: '#FFFFFF',
-  // Floor (low-contrast tile seams and tile variation)
-  f0: '#424A6C', f1: '#4F587C', f2: '#465079',
-  // Reserved body ramp: outline, dark, mid, light, belly
-  bOut: '#1B2450', b1: '#3F6FD8', b2: '#6E9BF0', b3: '#A9C6FF', bBelly: '#F2F6FF',
+  // Neutrals: cool blue-greys derived from the Whalemate blues (n5 = primary lighter)
+  n0: '#0B1238', n1: '#1D2A66', n2: '#3A4D96', n3: '#7690D4', n4: '#B9CDF3', n5: '#E3EFFF', n6: '#FFFFFF',
+  // Floor: Whalemate-blue stone, low-contrast 1px seam (f0), base (f1), gentle light/dark tile variants (f2/f3)
+  f0: '#3D54A6', f1: '#4862B6', f2: '#4E69BD', f3: '#435CAE',
+  // Whalemate Design System blues (backbone of the cool tones) and info (cyan) family
+  p0: '#00103D', p1: '#091A7A', p2: '#0921CA', p3: '#1939B7', p4: '#002DF0', p5: '#0266F2', p6: '#89B3F8', p7: '#E3EFFF',
+  i0: '#003768', i1: '#006C9C', i2: '#00B8D9', i3: '#7DDFF0', i4: '#CAFBFD',
+  // Reserved body ramp (mascot blue): outline, dark, mid, light, belly, belly shade
+  bOut: '#091A7A', b1: '#0A35EE', b2: '#3D72F5', b3: '#89B3F9', bBelly: '#F7FAFF', bShade: '#DDE9FD',
 } as const;
 
 export type PaletteKey = keyof typeof P;
 
-/** Body ramp order used by the palette swap: [outline, dark, mid, light, belly]. */
-export const BODY_RAMP: readonly string[] = [P.bOut, P.b1, P.b2, P.b3, P.bBelly];
+/** Body ramp order used by the palette swap: [outline, dark, mid, light, belly, belly shade]. */
+export const BODY_RAMP: readonly string[] = [P.bOut, P.b1, P.b2, P.b3, P.bBelly, P.bShade];
 
-/** Body variants (art/palette/body-variants.json equivalent). Each maps the 5 reserved ramp colors. */
+/** Body variants (art/palette/body-variants.json equivalent). Each maps the 6 reserved ramp colors with the
+ * same value structure as the mascot blue (deep outline, saturated dark, mid, light, pearl belly, cool belly shade). */
 export const BODY_VARIANTS: Record<'blue' | 'teal' | 'lilac' | 'navy' | 'coral', readonly string[]> = {
   blue: BODY_RAMP,
-  teal: ['#0B3B44', '#1A8C8C', '#39C2B0', '#8EF0D8', '#F2FFFB'],
-  lilac: ['#3A1F5C', '#8A3FB0', '#B07AE0', '#DDB8F5', '#FBF4FF'],
-  navy: ['#0B1030', '#23408F', '#2F5FB8', '#5C8FE0', '#E4ECF7'],
-  coral: ['#5A2034', '#E0577A', '#FF8AA4', '#FFC4D2', '#FFF4F6'],
+  teal: ['#003768', '#0093B8', '#1FC3DE', '#8FE5F3', '#F5FEFF', '#D5F3F8'],
+  lilac: ['#3A1F7A', '#7A45E0', '#9C74F0', '#CDB6FA', '#FBF8FF', '#E9E0FB'],
+  navy: ['#00103D', '#0921CA', '#1939B7', '#5577D8', '#EEF3FF', '#CFDBF5'],
+  coral: ['#7A1F45', '#F0507E', '#FF7FA0', '#FFC2D2', '#FFF7F9', '#FBE0E8'],
 };
 
 /** UI colors (outside the art palette): selection, alert, success. */

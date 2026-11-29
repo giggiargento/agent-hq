@@ -75,6 +75,7 @@ export class SpriteLabScene extends Phaser.Scene {
     const body = this.add.sprite(x, y, tex).setScale(m);
     body.play(animKey(tex, anim, dir));
     const acc: LabWhale['acc'] = [];
+    acc.push({ img: this.add.image(x, y, tex, 'whale-base/spout_idle/00').setScale(m), slot: 'head' });
     for (const [slot, item] of [['eyes', 'glasses'], ['head', 'headset']] as const) {
       acc.push({ img: this.add.image(x, y, accessoriesKey(S), `${slot}-${item}/${dir}`).setScale(m), slot });
     }

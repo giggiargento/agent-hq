@@ -7,74 +7,68 @@ import type { FrameSpec } from './atlas';
 
 const c = (k: keyof typeof P) => rgba(P[k]);
 
-/** Far ocean: clean wavy depth bands (no dithering), layered ruins, kelp forest silhouettes. */
+/**
+ * Far ocean (seen only through the windows): a calm, clean banded gradient in Whalemate blues — five
+ * straight bands, no speckles or dithering — with a few large, soft silhouettes (ruins, kelp, seabed).
+ */
 export function buildOceanFar(w = 1800, h = 1100): PixelCanvas {
   const pc = new PixelCanvas(w, h);
-  const bands = [c('o4'), c('o3'), c('o2'), c('o1'), c('o0')];
+  const bands = [c('o5'), c('o4'), c('o3'), c('o2'), c('o1')];
+  const stops = [0.16, 0.34, 0.55, 0.78, 1.01];
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      // organic reef-like band edges instead of straight horizons
-      const wave = Math.sin(x * 0.0055 + y * 0.003) * 34 + Math.sin(x * 0.019 + 1.3) * 10 + Math.sin(x * 0.061) * 3;
-      const t = Math.max(0, Math.min(0.999, (y + wave) / h)) * (bands.length - 1);
-      pc.px[y * w + x] = bands[Math.floor(t)];
-    }
+    const t = y / h;
+    let i = 0;
+    while (t > stops[i]) i++;
+    pc.hline(0, w - 1, y, bands[i]);
   }
   const r = rng(42);
-  // caustic speckles near the top
-  for (let i = 0; i < 90; i++) {
-    // soft caustic streaks (short horizontal dashes) near the surface
-    const x = Math.floor(r() * w), y = Math.floor(r() * h * 0.22), len = 3 + Math.floor(r() * 7);
-    pc.hline(x, x + len, y, y < h * 0.1 ? c('o5') : c('o4'));
-  }
-  // distant ruins: columns and arches, lighter than the deep water (aerial perspective)
-  const ruinCol = c('o2'), ruinHi = c('o3');
-  const base = Math.floor(h * 0.78);
-  for (let i = 0; i < 22; i++) {
-    const x = Math.floor(r() * w), cw = 10 + Math.floor(r() * 16), ch = 40 + Math.floor(r() * 120);
-    const broken = r() < 0.5;
-    for (let y = base - ch; y < h; y++) {
-      for (let xx = x; xx < x + cw; xx++) {
-        if (broken && y < base - ch + 10 && (xx - x) > (y - (base - ch)) * 1.5) continue;
-        pc.set(xx, y, xx < x + 2 ? ruinHi : ruinCol);
-      }
-    }
-    if (r() < 0.5) {
-      const span = 30 + Math.floor(r() * 30);
-      for (let a = 0; a <= 180; a += 1) {
-        const ax = x + cw / 2 + span / 2 - Math.cos((a * Math.PI) / 180) * (span / 2);
-        const ay = base - ch - Math.sin((a * Math.PI) / 180) * (span / 3);
-        pc.rect(Math.floor(ax), Math.floor(ay), 3, 4, ruinCol);
-      }
-    }
-  }
-  // seabed hills + kelp silhouettes
+  const base = Math.floor(h * 0.8);
+  // seabed: one long gentle dune line
   for (let x = 0; x < w; x++) {
-    const hy = base + 30 + Math.sin(x * 0.006) * 24 + Math.sin(x * 0.021) * 9;
-    for (let y = Math.floor(hy); y < h; y++) pc.set(x, y, y < hy + 2 ? c('o2') : c('o1'));
+    const hy = Math.round(base + Math.sin(x * 0.004) * 18 + Math.sin(x * 0.011 + 2) * 8);
+    pc.vline(x, hy, h - 1, c('o0'));
   }
-  for (let i = 0; i < 70; i++) {
-    const x = r() * w, len = 40 + r() * 110, ph = r() * 6;
-    const y0 = base + 34 + Math.sin(x * 0.006) * 24;
-    const near = i % 3 === 0, col = near ? c('w0') : c('o2'), thick = near ? 3 : 2;
+  // a few large ruins (columns with capitals, one arch), flat silhouettes one band lighter than the water
+  const ruin = c('o2'), ruinLit = c('o3');
+  for (let i = 0; i < 6; i++) {
+    const x = Math.floor(80 + i * (w / 6) + r() * 120), cw = 22 + Math.floor(r() * 10), ch = 120 + Math.floor(r() * 160);
+    pc.rect(x, base - ch, cw, ch + 40, ruin);
+    pc.rect(x, base - ch, 4, ch + 40, ruinLit);
+    pc.rect(x - 6, base - ch - 10, cw + 12, 10, ruin);
+    pc.rect(x - 6, base - ch - 10, cw + 12, 3, ruinLit);
+    if (i % 2 === 0) {
+      const span = 90, ax0 = x + cw;
+      for (let a = 0; a <= 180; a++) {
+        const ang = (a * Math.PI) / 180;
+        const ax = ax0 + span / 2 - Math.cos(ang) * (span / 2), ay = base - ch - 10 - Math.sin(ang) * 40;
+        pc.rect(Math.floor(ax), Math.floor(ay), 6, 10, ruin);
+      }
+      pc.rect(ax0 + span - 3, base - ch - 10, cw, ch + 50, ruin);
+    }
+  }
+  // a few big, smooth kelp fronds
+  for (let i = 0; i < 9; i++) {
+    const x = r() * w, len = 160 + r() * 200, ph = r() * 6, thick = 7 + Math.floor(r() * 4);
+    const col = i % 3 === 0 ? c('w0') : c('o1');
     for (let t = 0; t < len; t++) {
-      const kx = Math.floor(x + Math.sin(t * 0.06 + ph) * 4);
-      pc.hline(kx, kx + thick - 1, Math.floor(y0 - t), col);
-      if (near && t % 14 === 7) pc.hline(kx + thick, kx + thick + 3, Math.floor(y0 - t), col);
-      if (near && t % 14 === 0) pc.hline(kx - 3, kx - 1, Math.floor(y0 - t), col);
+      const kx = Math.round(x + Math.sin(t * 0.02 + ph) * 14);
+      const th = Math.max(2, Math.round(thick * (1 - (t / len) * 0.6)));
+      pc.hline(kx, kx + th, Math.floor(base + 10 - t), col);
     }
   }
   return pc;
 }
 
-/** Tapered vertical light ray (drawn with additive blending). */
+/** Tapered vertical light ray: smooth alpha gradient (drawn with additive blending, no dithering). */
 export function buildRay(w = 70, h = 640): PixelCanvas {
   const pc = new PixelCanvas(w, h);
   for (let y = 0; y < h; y++) {
-    const t = y / h, half = (w / 2) * (0.35 + t * 0.65), fade = (1 - t) * 0.55;
+    const t = y / h, half = (w / 2) * (0.35 + t * 0.65), fade = (1 - t) * 0.5;
     for (let x = 0; x < w; x++) {
       const d = Math.abs(x + 0.5 - w / 2) / half;
       if (d > 1) continue;
-      if (dither(x, y, fade * (1 - d * d))) pc.set(x, y, c('o7'));
+      const a = Math.round(255 * fade * (1 - d * d));
+      if (a > 2) pc.set(x, y, rgba(P.o7, a));
     }
   }
   return pc;

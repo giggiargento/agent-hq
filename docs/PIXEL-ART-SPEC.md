@@ -14,8 +14,9 @@ Herramientas recomendadas: **Aseprite** (sprites y animaciones) y **Tiled** (map
 | Tile de piso | **64 × 32 px** (rombo) |
 | Altura de pared | 96 px por encima del borde del tile (3 "pisos" de 32 px) |
 | Celda de personaje | **80 × 80 px** por frame (espacio de diseño de 64 unidades × 1,25) |
-| Tamaño visual de la ballenita | ~48 px de alto y ~44 px de ancho (cuerpo), ~58 px con la cola dentro de la celda |
-| Escala de render | Entera, **×1 o ×2** según la ventana (zoom de cámara 1–3). Sin suavizado (`pixelArt: true`) |
+| Tamaño visual de la ballenita | esfera de ~51 px de alto × ~49 px de ancho (cuerpo) + cola; el chorro (capa aparte) suma ~16 px sobre la cabeza |
+| Escala de render | Entera. El zoom mínimo es el menor entero con el que la vista cabe **dentro del interior** (en 1600×960 → ×2, inmersivo); máximo = max(3, mínimo+1). Sin suavizado (`pixelArt: true`) |
+| Cámara | Siempre **dentro de la oficina**: el encuadre sigue la forma de rombo de la sala (como mucho un poco de techo sobre las paredes y un poco más allá del borde del piso). Fuera de la sala se dibuja el interior en sombra (techo y laterales `#00103D` / `#06155E`); el océano solo se ve por las ventanas. Corales y algas fijos a los bordes de la pantalla enmarcan la escena |
 
 > **Decisión de resolución (Fase 2)**: para conservar la riqueza de la referencia (sombreado, brillos, mejillas, accesorios legibles) se adopta **64 × 64 por personaje y tile de 64 × 32**. La app incluye un **Sprite Lab** (Ajustes → Sprite Lab) que muestra la misma ballenita a 32, 48 y 64 px junto a una sección de oficina, para validar antes de producir el set completo. Si se eligiera 48 × 48, todo lo demás de esta especificación se mantiene escalando las medidas por 0,75.
 
@@ -31,14 +32,17 @@ Paleta limitada de 36 colores (archivo fuente: `art/palette/underwater-36.gpl`; 
 
 | Grupo | Colores |
 |---|---|
-| Océano profundo | `#0B1030` `#121A4A` `#1B2B6B` `#23408F` `#2F5FB8` `#3E86D6` `#5CB3EA` `#9BDCF5` |
-| Agua y algas | `#0F5E6B` `#1A8C8C` `#39C2B0` `#8EF0D8` `#2E7D4F` `#5DBB63` |
+| **Azules Whalemate** (columna vertebral de los tonos fríos) | primary darker `#00103D` · secondary darker `#091A7A` · primary dark `#0921CA` · secondary dark `#1939B7` · **primary main `#002DF0`** · secondary main `#0266F2` · primary light `#89B3F8` · primary lighter `#E3EFFF` |
+| Info (cian) Whalemate | `#003768` `#006C9C` `#00B8D9` `#7DDFF0` `#CAFBFD` |
+| Océano profundo (claves `o0…o7`) | `#00103D` `#06155E`* `#091A7A` `#1939B7` `#2453D6`* `#0266F2` `#89B3F8` `#E3EFFF` (*intermedios derivados) |
+| Agua y algas (`w0…w3` = info) | `#003768` `#006C9C` `#00B8D9` `#7DDFF0` · algas `#2E7D4F` `#5DBB63` |
 | Coral y violeta | `#3A1F5C` `#5A2A7A` `#8A3FB0` `#C46BE0` `#F08AC8` `#FF6F91` `#FFB3C7` |
 | Luz cálida | `#FFE27A` `#FFB347` `#F27A2E` |
 | Madera | `#3B2422` `#6B4130` `#A8704A` `#D39A68` |
-| Neutros | `#14162A` `#2C3150` `#4A5275` `#7A84A8` `#B4BEDC` `#E4ECF7` `#FFFFFF` |
-| Piso (bajo contraste) | `#424A6C` (junta de 1 px) `#4F587C` `#465079` (variación suave por baldosa) |
-| **Rampa de cuerpo** (reservada) | `#1B2450` (contorno) `#3F6FD8` `#6E9BF0` `#A9C6FF` · panza `#F2F6FF` |
+| Neutros (gris azulado derivado) | `#0B1238` `#1D2A66` `#3A4D96` `#7690D4` `#B9CDF3` `#E3EFFF` `#FFFFFF` |
+| Piso azul Whalemate (bajo contraste) | `#3D54A6` (junta de 1 px) `#4862B6` (base) `#4E69BD` `#435CAE` (variación suave por baldosa) |
+| **Rampa de cuerpo** (reservada, azul mascota) | `#091A7A` (contorno) `#0A35EE` `#3D72F5` `#89B3F9` · panza `#F7FAFF` · sombra de panza `#DDE9FD` (6 colores) |
+| Chorro de agua | `#CAFBFD` (relleno) `#7DDFF0` (borde) `#00B8D9` (contorno inferior/derecho) + brillo blanco |
 
 - **Contorno**: los personajes llevan contorno de color oscuro de su rampa (no negro puro). Los objetos usan contorno selectivo.
 - **Colores de interfaz** (fuera del arte): el primario Whalemate `#002DF0` se usa solo para selección y foco de la UI dentro de la escena; alerta `#FF5630`; éxito `#22C55E`.
@@ -105,7 +109,9 @@ Total de la base: **100 frames** (con 2 direcciones dibujadas).
 
 **Escritorios**: la ballenita se sienta **detrás** del escritorio mirando a la cámara (SW = espejo de SE); el monitor está sobre la mitad izquierda del escritorio, la silla queda detrás de la ballenita (respaldo trasero `chair-office-back-n`, o `chair-office-back-w` en la consola de operaciones, donde el Orchestrator mira al SE). El respaldo nunca tapa la cara. `sleep` incluye las "z" flotantes dentro del frame.
 
-**Anclajes de accesorios (celda 80×80, frame de reposo)**: `head` = cima de la cúpula, ≈ (41, 26) en SE y (39, 26) en NE; `eyes` = punto medio entre los ojos, ≈ (51, 46) en SE; `fin` = punta de la aleta cercana (varía por frame). Los accesorios de cabeza se apoyan sobre la cúpula por encima de la línea de los ojos y las lentes de anteojos/antiparras son transparentes: nunca tapan ojos ni rubor.
+**Diseño basado en la mascota Whalemate** (pixel art): cuerpo casi esférico y rellenito, azul brillante y algo translúcido (rampa de la mascota) con un gran brillo especular suave arriba a la izquierda y un borde más claro del lado opuesto a la luz; contorno azul profundo (nunca negro). Cara: dos ojos **grandes** ovalados negros (6×8 px a 80) con brillo blanco de 2×2, bien separados, y una sonrisa curva simple; variante feliz con boca abierta y lengua rosa (`talk`, `celebrate`). Sin rubor. Panza: óvalo blanco perla grande en la mitad inferior delantera con una sombra fría tenue abajo. Aletas laterales cortas y redondeadas. Cola con dos lóbulos redondeados levantada atrás. **Chorro** (firma de la mascota): capa aparte `whale-base/spout_{idle|big|tiny}/{nn}` (4 frames; idle 5 fps, big 10 fps en `celebrate`, tiny 2 fps en `sleep`), anclada en `head`; se oculta con gorros (`cap`, `beanie`, `captain-hat`) y se congela con movimiento reducido. Globos y badges se ubican por encima del chorro.
+
+**Anclajes de accesorios (celda 80×80, frame de reposo)**: `head` = cima de la esfera, ≈ (42, 21) en SE y (38, 21) en NE; `eyes` = punto medio entre los ojos, ≈ (50, 45) en SE (ojos a ±7 unidades de diseño); `fin` = punta de la aleta cercana (varía por frame). Los gorros se apoyan sobre la esfera por encima de la línea de los ojos y las lentes de anteojos/antiparras son transparentes: nunca tapan los ojos.
 
 **Expresiones** (opcional, capa `face`): `neutral`, `happy`, `focused`, `worried`, `sleepy`. Se combinan con cualquier animación.
 

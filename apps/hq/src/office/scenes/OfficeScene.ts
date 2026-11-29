@@ -117,7 +117,9 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
 
     this.lighting = new Lighting(this, this.lightLayer, ROOM_CX, ROOM_CY);
     this.buildOcean();
+    this.buildShell();
     const walls = this.buildRoom();
+    this.buildFrame();
     this.buildBioMask(walls);
     this.buildHud();
 
@@ -127,7 +129,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     cam.ignore(this.hud);
     this.hudCam = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.hudCam.inputEnabled = false;
-    this.hudCam.ignore([this.ocean, this.wallsBack, this.floorLayer, this.floorDecor, this.world, this.wallsFront, this.fx, this.lightLayer, this.bioLayer, this.ui]);
+    this.hudCam.ignore([this.interior, this.frameLayer, this.ocean, this.wallsBack, this.floorLayer, this.floorDecor, this.world, this.wallsFront, this.fx, this.lightLayer, this.bioLayer, this.ui]);
     this.fitCamera(true);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
 
@@ -150,6 +152,56 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   isReady(): boolean { return this.ready; }
 
   // ---------------------------------------------------------------- room construction
+
+  private interior!: Phaser.GameObjects.Layer;
+  private frameLayer!: Phaser.GameObjects.Layer;
+  private readonly frameImgs: { img: Phaser.GameObjects.Image; sx: number; sy: number }[] = [];
+
+  /**
+   * Interior shell: everything outside the room is the office's own shadowed interior (ceiling above the
+   * walls, dark side bays, under-floor), so the ocean is only ever seen through the windows.
+   */
+  private buildShell(): void {
+    const L = this.built.layout;
+    this.interior = this.add.layer().setDepth(1);
+    const g = this.add.graphics();
+    this.interior.add(g);
+    const H = L.wallHeight + 8, BIG = 8000;
+    const A = { x: isoX(0, 0), y: isoY(0, 0) }, R = { x: isoX(L.cols, 0), y: isoY(L.cols, 0) }, Lf = { x: isoX(0, L.rows), y: isoY(0, L.rows) };
+    g.fillStyle(0x00103d, 1); // ceiling (Whalemate primary darker)
+    g.fillPoints([{ x: -BIG, y: -BIG }, { x: BIG, y: -BIG }, { x: BIG, y: R.y - H }, { x: R.x, y: R.y - H }, { x: A.x, y: A.y - H }, { x: Lf.x, y: Lf.y - H }, { x: -BIG, y: Lf.y - H }], true);
+    g.fillStyle(0x06155e, 1); // side bays and under-floor
+    g.fillRect(-BIG, Lf.y - H, BIG + Lf.x, BIG);
+    g.fillRect(R.x, R.y - H, BIG, BIG);
+    g.fillPoints([{ x: Lf.x, y: Lf.y }, { x: A.x, y: A.y }, { x: R.x, y: R.y }, { x: R.x, y: BIG }, { x: Lf.x, y: BIG }], true);
+    // ceiling beams following the walls (subtle structure above the string lights)
+    g.lineStyle(3, 0x091a7a, 1);
+    for (const d of [14, 30]) {
+      g.beginPath(); g.moveTo(Lf.x, Lf.y - H - d); g.lineTo(A.x, A.y - H - d); g.lineTo(R.x, R.y - H - d); g.strokePath();
+    }
+  }
+
+  /** Foreground framing fixed to the screen edges: lush corals / seaweed in the corners, softly darker. */
+  private buildFrame(): void {
+    this.frameLayer = this.add.layer().setDepth(6.5);
+    const add = (frame: string, sx: number, sy: number, flip = false) => {
+      const img = this.add.image(0, 0, 'props', frame).setScrollFactor(0).setOrigin(0.5, 1).setTint(0x9aa8d8).setFlipX(flip);
+      this.frameLayer.add(img);
+      this.frameImgs.push({ img, sx, sy });
+    };
+    add('coral-cluster-02', 0.04, 1.08);
+    add('coral-cluster-01', 0.97, 1.08, true);
+    add('plant-seaweed-02/1', 0.012, 0.62);
+    add('plant-seaweed-01/2', 0.99, 0.66, true);
+    add('plant-coral-04', 0.2, 1.04);
+    add('plant-coral-02', 0.8, 1.04, true);
+  }
+
+  /** Re-anchors the screen-fixed framing after zoom / resize (scrollFactor-0 objects still scale with zoom). */
+  private layoutFrame(): void {
+    const cam = this.cameras.main, w = cam.width, h = cam.height, z = cam.zoom;
+    for (const f of this.frameImgs) f.img.setPosition(w / 2 + (f.sx * w - w / 2) / z, h / 2 + (f.sy * h - h / 2) / z);
+  }
 
   private readonly labelOrder: Whale[] = [];
 
@@ -264,7 +316,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     const walls = buildWalls(L.cols, L.rows, L.wallHeight, L.walls);
     this.addCanvasImage(this.wallsBack, 'walls-left', walls.left);
     this.addCanvasImage(this.wallsBack, 'walls-right', walls.right);
-    const floor = buildFloor(L.cols, L.rows, (gx, gy) => (gx >= 0 && gy >= 0 && gx < L.cols && gy < L.rows ? this.built.floor[gy * L.cols + gx] : null));
+    const floor = buildFloor(L.cols, L.rows, (gx, gy) => (gx >= 0 && gy >= 0 && gx < L.cols && gy < L.rows ? this.built.floor[gy * L.cols + gx] : null), 1, 0, false);
     this.addCanvasImage(this.floorLayer, 'floor', floor);
 
     // wall-mounted screens and signs
@@ -311,16 +363,11 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
       // clusters have a 3x3 footprint, centered where the old 2x2 ones were
       const img = this.add.image(isoX(o.gx + 2.5, o.gy + 2.5), isoY(o.gx + 2.5, o.gy + 2.5), 'props', o.sprite);
       if (o.layer === 'back') { img.setDepth(5); this.ocean.add(img); }
-      else { img.setDepth(100 + img.y); this.wallsFront.add(img); this.railings.push({ img, x: img.x, y: img.y }); }
+      else { img.setDepth(100 + img.y); this.wallsFront.add(img); } // never faded: corals stay solid
     }
 
-    // lamps
-    for (const l of L.lamps) {
-      const x = isoX(l.gx, l.gy), y = isoY(l.gx, l.gy);
-      const lamp = this.add.sprite(x, y - l.z, 'props', 'lamp-hanging/0');
-      this.fx.add(lamp);
-      this.lighting.addLamp(x, y - l.z + 3, y);
-    }
+    // warm light pools (the lamps themselves are not drawn: only their light on the floor matters)
+    for (const l of L.lamps) this.lighting.addLamp(isoX(l.gx, l.gy), isoY(l.gx, l.gy), this.floorDecor);
     if (!this.anims.exists('lamp-flicker')) {
       this.anims.create({ key: 'lamp-flicker', frames: [{ key: 'props', frame: 'lamp-hanging/0', duration: 4200 }, { key: 'props', frame: 'lamp-hanging/1', duration: 90 }, { key: 'props', frame: 'lamp-hanging/0', duration: 1600 }, { key: 'props', frame: 'lamp-hanging/1', duration: 70 }], repeat: -1 });
     }
@@ -593,16 +640,33 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     this.fitCamera(false);
   }
 
-  private fitZoom(): number {
-    const w = this.scale.width, h = this.scale.height;
-    return Phaser.Math.Clamp(Math.floor(Math.min(w / ROOM_W, h / ROOM_H)), 1, 3);
+  /** World rectangle the camera may show: the room interior (back walls + string lights to the front railing). */
+  private camBounds(): { x0: number; y0: number; x1: number; y1: number } {
+    const L = this.built.layout;
+    return {
+      x0: isoX(0, L.rows) + 8, x1: isoX(L.cols, 0) - 8,
+      y0: isoY(0, 0) - L.wallHeight - 34, y1: isoY(L.cols, L.rows) + 12,
+    };
   }
+
+  /** Smallest integer zoom at which the viewport fits inside the interior (never shows the outside). */
+  private minZoom(): number {
+    const b = this.camBounds(), w = this.scale.width, h = this.scale.height;
+    let z = 1;
+    while (z < 8 && (w / z > b.x1 - b.x0 || h / z > b.y1 - b.y0)) z++;
+    return z;
+  }
+
+  private maxZoom(): number { return Math.max(3, this.minZoom() + 1); }
+
+  private fitZoom(): number { return this.minZoom(); }
 
   private fitCamera(center: boolean): void {
     const cam = this.cameras.main;
-    cam.setZoom(this.bridge.userZoom ?? this.fitZoom());
-    if (center) cam.centerOn(ROOM_CX, ROOM_CY);
+    cam.setZoom(Phaser.Math.Clamp(this.bridge.userZoom ?? this.fitZoom(), this.minZoom(), this.maxZoom()));
+    if (center) cam.centerOn(ROOM_CX + 40, ROOM_CY + 30);
     this.clampCamera();
+    this.layoutFrame();
     // cover the viewport with the far ocean even on huge screens
     const need = Math.max(this.scale.width / cam.zoom / this.oceanFar.width, this.scale.height / cam.zoom / this.oceanFar.height) * 1.3;
     this.oceanFar.setScale(Math.max(1, Math.ceil(need)));
@@ -611,13 +675,24 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   private clampCamera(): void {
     const cam = this.cameras.main;
     const mx = cam.scrollX + cam.width / 2, my = cam.scrollY + cam.height / 2;
-    const cx = Phaser.Math.Clamp(mx, -560, 680), cy = Phaser.Math.Clamp(my, -200, 620);
+    const b = this.camBounds(), hw = cam.width / 2 / cam.zoom, hh = cam.height / 2 / cam.zoom;
+    const cx = b.x0 + hw > b.x1 - hw ? (b.x0 + b.x1) / 2 : Phaser.Math.Clamp(mx, b.x0 + hw, b.x1 - hw);
+    // vertical limits follow the room's diamond: the view may show at most a little ceiling above the
+    // highest wall top in view, and at most a little beyond the lowest floor edge in view
+    const L = this.built.layout;
+    const xa = cx - hw, xb = cx + hw;
+    const top = Math.abs(Phaser.Math.Clamp(0, xa, xb)) / 2 - L.wallHeight - 46;
+    const fx = isoX(L.cols, L.rows);
+    const xf = Phaser.Math.Clamp(fx, xa, xb);
+    const bottom = (xf <= fx ? isoY(L.cols, L.rows) - (fx - xf) / 2 : isoY(L.cols, L.rows) - (xf - fx) / 2) + 40;
+    const lo = Math.max(b.y0, top) + hh, hi = Math.min(b.y1, bottom) - hh;
+    const cy = lo > hi ? (lo + hi) / 2 : Phaser.Math.Clamp(my, lo, hi);
     if (cx !== mx || cy !== my) cam.centerOn(cx, cy);
   }
 
   setZoom(z: number, px?: number, py?: number): void {
     const cam = this.cameras.main;
-    const nz = Phaser.Math.Clamp(Math.round(z), 1, 3);
+    const nz = Phaser.Math.Clamp(Math.round(z), this.minZoom(), this.maxZoom());
     this.bridge.userZoom = nz;
     const sx = px ?? cam.width / 2, sy = py ?? cam.height / 2;
     const midX = cam.scrollX + cam.width / 2, midY = cam.scrollY + cam.height / 2;
