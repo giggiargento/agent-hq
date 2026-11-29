@@ -70,44 +70,32 @@ export function deskFrames(k: number): FrameSpec[] {
     iso.box(0.1, 0.18, 0.22, 0.82, 12, 27, c('o4'), c('o3'), c('o2'), c('o5'));
   }, c('n0')));
 
+  // Monitors face the whale sitting BEHIND the desk (screen toward -v): from the camera we see the back
+  // panel and the right side; the screen's light spills on the desk top on the whale's side and on the
+  // casing's top/back edge, tinted by the state. Keyboard + mouse sit between the whale and the monitor.
   for (const state of ['off', 'code', 'chart', 'alert'] as const) {
     out.push(prop(`monitor-${state}`, 1, 1, 50, k, (iso) => {
       const zt = DESK_Z;
-      iso.box(0.38, 0.28, 0.64, 0.54, zt, zt + 1, c('n2'), c('n2'), c('n1'));
-      iso.box(0.48, 0.36, 0.55, 0.43, zt + 1, zt + 7, c('n2'), c('n2'), c('n1'));
-      iso.box(0.1, 0.38, 0.9, 0.47, zt + 6, zt + 25, c('n1'), c('n1'), c('n0'));
-      iso.box(0.22, 0.6, 0.74, 0.74, zt, zt + 1.2, c('n3'), c('n2'), c('n1'), c('n4'));
-      iso.top(0.25, 0.62, 0.71, 0.72, zt + 1.2, (u, v) => ((Math.floor(u * 40) + Math.floor(v * 30)) % 2 ? c('n4') : c('n3')));
-      iso.box(0.8, 0.62, 0.88, 0.72, zt, zt + 1.4, c('n4'), c('n3'), c('n2'));
-      const r = rng(state.length * 31 + 7);
-      const rows: [number, number, number][] = [];
-      for (let i = 0; i < 8; i++) rows.push([0.18 + r() * 0.12, 0.2 + r() * 0.38, Math.floor(r() * 5)]);
-      const codeCols = [c('w2'), c('l0'), c('c0'), c('o6'), c('w3')];
-      const bars = [0.55, 0.8, 0.35, 0.95, 0.6];
-      iso.faceV(0.47, 0.15, 0.85, zt + 8, zt + 23, (u, z, x, y) => {
-        const zz = zt + 23 - z; // from the top
-        switch (state) {
-          case 'off':
-            return Math.abs((u - 0.15) * 32 * k - zz * 0.8 - 4) < 1.2 ? c('n1') : c('n0');
-          case 'code': {
-            const row = Math.floor(zz / 2), fr = zz / 2 - row;
-            const R = rows[row % rows.length];
-            if (fr < 0.55 && u > R[0] && u < R[0] + R[1]) return codeCols[R[2]];
-            return c('o0');
-          }
-          case 'chart': {
-            const slot = Math.floor((u - 0.2) / 0.12);
-            if (zz > 13) return c('n3');
-            if (slot >= 0 && slot < 5 && (u - 0.2) % 0.12 < 0.08 && (15 - zz) / 15 < bars[slot]) return [c('w2'), c('l1'), c('c1'), c('w3'), c('o6')][slot];
-            return dither(x, y, 0.12) ? c('o2') : c('o1');
-          }
-          default: {
-            const cu = (u - 0.5) * 32 * k, tri = Math.abs(cu) < (zz - 1.5) * 0.75 && zz > 1.5 && zz < 13;
-            if (tri) return Math.abs(cu) < 0.9 && (zz < 9.5 || zz > 10.8) ? c('n0') : c('l1');
-            return c('v0');
-          }
-        }
+      const glow = state === 'off' ? 0 : state === 'alert' ? c('c1') : state === 'chart' ? c('o6') : c('w3');
+      // keyboard + mouse on the whale's side
+      iso.box(0.2, 0.08, 0.72, 0.24, zt, zt + 1.2, c('n3'), c('n2'), c('n1'), c('n4'));
+      iso.top(0.23, 0.1, 0.69, 0.22, zt + 1.2, (u, v) => ((Math.floor(u * 40) + Math.floor(v * 30)) % 2 ? c('n4') : c('n3')));
+      iso.box(0.8, 0.1, 0.88, 0.2, zt, zt + 1.4, c('n4'), c('n3'), c('n2'));
+      // screen light spilling on the desk between the whale and the monitor
+      if (glow) iso.top(0.14, 0.26, 0.86, 0.5, zt + 0.05, (u, v) => ((Math.floor(u * 64) + Math.floor(v * 64)) % 2 === 0 && v > 0.3 ? rgba(state === 'alert' ? P.c2 : P.w3, 120) : 0));
+      // stand
+      iso.box(0.4, 0.6, 0.62, 0.78, zt, zt + 1, c('n2'), c('n2'), c('n1'));
+      iso.box(0.48, 0.64, 0.55, 0.7, zt + 1, zt + 8, c('n2'), c('n2'), c('n1'));
+      // casing: back panel faces the camera (+v), slim side on +u
+      iso.box(0.1, 0.5, 0.9, 0.6, zt + 6, zt + 24, c('n1'), c('n2'), c('n1'));
+      iso.faceV(0.6, 0.12, 0.88, zt + 6, zt + 24, (u, z) => {
+        const lu = (u - 0.12) / 0.76, lz = (z - zt - 6) / 18;
+        if (lz > 0.92) return glow || c('n2');                         // light leaking over the top edge
+        if (Math.abs(lu - 0.5) < 0.06 && Math.abs(lz - 0.55) < 0.1) return c('p5'); // Whalemate logo dot
+        if (lz < 0.3 && lz > 0.12 && Math.floor(lu * 14) % 2 === 0 && lu > 0.25 && lu < 0.75) return c('n1'); // vents
+        return lu < 0.08 ? c('n3') : c('n2');
       });
+      if (glow) iso.faceU(0.9, 0.5, 0.53, zt + 7, zt + 23, glow); // thin screen edge seen from the side
     }, c('n0')));
   }
 
@@ -201,44 +189,43 @@ function furniture(): FrameSpec[] {
   const k = 1;
 
   out.push(prop('ops-center-console', 3, 2, 62, k, (iso) => {
+    // The Orchestrator sits at the console's LEFT end (-u side) facing it: its monitors stand at that end
+    // facing -u (we see their backs and sides), the keyboard is on its side, and the long top is a
+    // glowing touch-table map (horizontal, visible to everyone).
     iso.box(0.15, 0.6, 2.85, 1.75, 0, 17, c('n2'), c('n1'), c('n0'), c('n3'));
     iso.faceV(1.75, 0.15, 2.85, 12, 13.2, c('w2'));
     iso.faceV(1.75, 0.15, 2.85, 2, 11, (u) => ((u * 2) % 1 < 0.03 ? c('n0') : c('n1')));
     iso.faceU(2.85, 0.6, 1.75, 12, 13.2, c('w1'));
-    // keyboard + indicator lights on top
-    iso.top(0.3, 1.05, 2.7, 1.55, 17, (u, v) => {
-      if (u > 1.1 && u < 1.9 && v > 1.15 && v < 1.45) return (Math.floor(u * 40) + Math.floor(v * 40)) % 2 ? c('n3') : c('n1');
-      if (Math.abs(u - 0.5) < 0.05 && Math.abs(v - 1.3) < 0.05) return c('l0');
-      if (Math.abs(u - 0.7) < 0.05 && Math.abs(v - 1.3) < 0.05) return c('c1');
-      if (Math.abs(u - 2.4) < 0.05 && Math.abs(v - 1.3) < 0.05) return c('w3');
+    iso.top(0.2, 0.65, 2.8, 1.7, 17, (u, v) => {
+      // keyboard on the Orchestrator's side
+      if (u > 0.22 && u < 0.5 && v > 0.85 && v < 1.5) return (Math.floor(u * 40) + Math.floor(v * 40)) % 2 ? c('n3') : c('n1');
+      // touch-table map
+      if (u > 1.0 && u < 2.7 && v > 0.75 && v < 1.6) {
+        const fu = (u - 1) / 1.7, fv = (v - 0.75) / 0.85;
+        if (fu < 0.02 || fu > 0.98 || fv < 0.04 || fv > 0.96) return c('w1');
+        if ((fu * 10) % 1 < 0.07 || (fv * 6) % 1 < 0.08) return c('o2');
+        if (Math.hypot(fu - 0.45, fv - 0.5) < 0.1) return c('o6');
+        if (hash(Math.floor(fu * 24), Math.floor(fv * 12)) < 0.06) return c('l0');
+        return c('o1');
+      }
+      if (Math.abs(u - 2.75) < 0.04 && Math.abs(v - 1.0) < 0.05) return c('l0');
+      if (Math.abs(u - 2.75) < 0.04 && Math.abs(v - 1.3) < 0.05) return c('c1');
       return 0;
     });
-    const screens: [number, number, number, string][] = [[0.2, 0.95, 46, 'chart'], [1.05, 1.95, 54, 'map'], [2.05, 2.8, 46, 'code']];
-    for (const [u0, u1, zTop, kind] of screens) {
-      const um = (u0 + u1) / 2;
-      iso.box(um - 0.04, 0.62, um + 0.04, 0.7, 17, 22, c('n2'), c('n2'), c('n1'));
-      iso.box(u0, 0.55, u1, 0.64, 20, zTop, c('n1'), c('n1'), c('n0'));
-      const r = rng(Math.round(u0 * 100));
-      iso.faceV(0.64, u0 + 0.05, u1 - 0.05, 22.5, zTop - 2.5, (u, z, x, y) => {
-        const fu = (u - u0) / (u1 - u0), fz = (z - 22.5) / (zTop - 25);
-        if (kind === 'chart') {
-          const wave = 0.5 + Math.sin(fu * 9) * 0.22 + Math.sin(fu * 23) * 0.06;
-          if (Math.abs(fz - wave) < 0.05) return c('w3');
-          if (fz < wave && dither(x, y, 0.25)) return c('w0');
-          return fz > 0.92 ? c('w1') : c('o1');
-        }
-        if (kind === 'map') {
-          const gx = (fu * 8) % 1, gz = (fz * 6) % 1;
-          if (gx < 0.08 || gz < 0.1) return c('o2');
-          if (hash(Math.floor(fu * 30), Math.floor(fz * 20)) < 0.07) return c('l0');
-          if (Math.hypot(fu - 0.5, (fz - 0.5) * 0.7) < 0.12) return c('o6');
-          return c('o1');
-        }
-        const row = Math.floor((1 - fz) * 9), w = 0.2 + hash(row, 9) * 0.6;
-        if (((1 - fz) * 9) % 1 < 0.5 && fu > 0.1 && fu < 0.1 + w) return [c('w2'), c('l0'), c('c0'), c('o6')][row % 4];
-        void r;
-        return c('o0');
+    // two monitors at the left end, screens facing -u (toward the Orchestrator)
+    for (const [v0, v1, zTop, glow] of [[0.72, 1.12, 44, c('w3')], [1.22, 1.66, 48, c('o6')]] as const) {
+      const vm = (v0 + v1) / 2;
+      iso.box(0.66, vm - 0.04, 0.74, vm + 0.04, 17, 22, c('n2'), c('n2'), c('n1'));
+      iso.box(0.58, v0, 0.68, v1, 20, zTop, c('n1'), c('n1'), c('n2'));
+      // back panel (+u face) with vents and a logo dot; light leaking over the top edge
+      iso.faceU(0.68, v0 + 0.02, v1 - 0.02, 20, zTop, (v, z) => {
+        const lv = (v - v0) / (v1 - v0), lz = (z - 20) / (zTop - 20);
+        if (lz > 0.94) return glow;
+        if (Math.abs(lv - 0.5) < 0.07 && Math.abs(lz - 0.6) < 0.06) return c('p5');
+        if (lz > 0.15 && lz < 0.32 && Math.floor(lv * 14) % 2 === 0) return c('n1');
+        return c('n2');
       });
+      iso.faceV(v1, 0.58, 0.61, 21, zTop - 1, glow); // thin screen edge seen from the side
     }
   }, c('n0')));
 
@@ -329,6 +316,29 @@ function furniture(): FrameSpec[] {
       return zz > 12 ? c('d0') : c('d1');
     });
   }, c('d0'));
+  // lounge: a five-armed starfish on the rug and a small round wooden table with a mug and a book
+  out.push(prop('starfish', 1, 1, 10, k, (iso, pc) => {
+    const cx = iso.sx(0.5, 0.5), cy = iso.sy(0.5, 0.5) - 1;
+    pc.shade(cx - 9, cy - 6, cx + 9, cy + 6, (x, y) => {
+      const dx = x + 0.5 - cx, dy = (y + 0.5 - cy) * 2;
+      const r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + Math.PI / 2;
+      const arm = 3.2 + 5 * Math.pow(Math.abs(Math.cos((a * 5) / 2)), 3);
+      if (r > arm) return 0;
+      return r < 2 ? c('l0') : dx < -1 || dy < -2 ? c('l1') : c('l2');
+    });
+    pc.set(Math.round(cx), Math.round(cy), c('n6'));
+  }, c('d1')));
+  out.push(prop('lounge-table', 1, 1, 26, k, (iso, pc) => {
+    iso.box(0.44, 0.44, 0.56, 0.56, 0, 9, c('d2'), c('d1'), c('d0'));
+    const cx = iso.sx(0.5, 0.5), cy = iso.sy(0.5, 0.5, 10);
+    pc.ellipse(cx, cy + 1.5, 13, 6, c('d1'));
+    pc.ellipse(cx, cy, 13, 6, (x, y) => (x < cx - 4 && y < cy ? c('d3') : c('d2')));
+    pc.rect(Math.round(cx + 2), Math.round(cy - 6), 4, 5, c('n6'));
+    pc.rect(Math.round(cx + 2), Math.round(cy - 4), 4, 1, c('c1'));
+    pc.rect(Math.round(cx - 9), Math.round(cy - 2), 7, 2, c('v2'));
+    pc.rect(Math.round(cx - 9), Math.round(cy - 2), 7, 1, c('v3'));
+  }, c('d0')));
+
   out.push(bookshelf('bookshelf-01', 21));
   out.push(bookshelf('bookshelf-02', 57));
 
@@ -689,8 +699,44 @@ function plants(): FrameSpec[] {
 
 // ---------- structure, lamps, signs ----------
 
-function structure(): FrameSpec[] {
+/** Round porthole in the front wall below the walkway: clean water bands, fish swimming across, bubbles. */
+function portholeFrames(): FrameSpec[] {
   const out: FrameSpec[] = [];
+  const R = 15, W = R * 2 + 4;
+  for (let f = 0; f < 8; f++) {
+    const pc = new PixelCanvas(W, W);
+    const cx = W / 2, cy = W / 2;
+    pc.shade(0, 0, W, W, (x, y) => {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy);
+      if (d > R + 1.5) return 0;
+      if (d > R) return c('n0');
+      if (d > R - 3) {
+        const ang = Math.atan2(dy, dx);
+        if (d > R - 2.2 && d < R - 0.8 && Math.abs(((ang * 4) / Math.PI) % 1) < 0.1) return c('l1'); // bolts
+        return dx + dy < -4 ? c('n3') : c('n2');
+      }
+      if (d > R - 3.8) return c('n0');
+      const t = (dy + R) / (2 * R);
+      return t < 0.35 ? c('w3') : t < 0.7 ? c('w2') : c('w1');
+    });
+    // fish crossing in both directions + a rising bubble
+    const fishes: [number, number, number, number][] = [[-14 + f * 4, -3, 1, c('l1')], [14 - f * 3.5, 4, -1, c('c0')], [-10 + ((f * 5) % 26), 9, 1, c('l0')]];
+    for (const [fx, fy, dir, col] of fishes) {
+      const x = Math.round(cx + fx), y = Math.round(cy + fy);
+      if (Math.hypot(x - cx, y - cy) > R - 6) continue;
+      pc.hline(x - 2, x + 1, y, col); pc.set(x - 1, y - 1, col); pc.set(x - 1, y + 1, col);
+      pc.set(x - 3 * dir, y - 1, col); pc.set(x - 3 * dir, y + 1, col);
+      pc.set(x + (dir > 0 ? 1 : -2), y, c('n0'));
+    }
+    const by = Math.round(cy + 8 - f * 2);
+    if (Math.hypot(4, by - cy) < R - 5) { pc.set(Math.round(cx + 4), by, c('n6')); pc.set(Math.round(cx + 5), by - 3, c('w3')); }
+    out.push({ name: `porthole-fish/${f}`, pc, pivot: [Math.round(cx), Math.round(cy)] });
+  }
+  return out;
+}
+
+function structure(): FrameSpec[] {
+  const out: FrameSpec[] = [...portholeFrames()];
   out.push(prop('railing-l', 1, 1, 26, 1, (iso) => {
     iso.box(0, 0.9, 0.1, 1.0, 0, 20, c('o5'), c('o4'), c('o3'), c('o6'));
     iso.box(0, 0.93, 1, 0.99, 8, 9.5, c('o5'), c('o4'), c('o3'));

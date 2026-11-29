@@ -154,6 +154,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   // ---------------------------------------------------------------- room construction
 
   private interior!: Phaser.GameObjects.Layer;
+  private porthole: Phaser.GameObjects.Sprite | null = null;
   private frameLayer!: Phaser.GameObjects.Layer;
   private readonly frameImgs: { img: Phaser.GameObjects.Image; sx: number; sy: number }[] = [];
 
@@ -200,7 +201,8 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   /** Re-anchors the screen-fixed framing after zoom / resize (scrollFactor-0 objects still scale with zoom). */
   private layoutFrame(): void {
     const cam = this.cameras.main, w = cam.width, h = cam.height, z = cam.zoom;
-    for (const f of this.frameImgs) f.img.setPosition(w / 2 + (f.sx * w - w / 2) / z, h / 2 + (f.sy * h - h / 2) / z);
+    // constant on-screen size (as at 2x) so the framing never covers more of the room when zooming in
+    for (const f of this.frameImgs) f.img.setScale(2 / z).setPosition(w / 2 + (f.sx * w - w / 2) / z, h / 2 + (f.sy * h - h / 2) / z);
   }
 
   private readonly labelOrder: Whale[] = [];
@@ -316,8 +318,17 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     const walls = buildWalls(L.cols, L.rows, L.wallHeight, L.walls);
     this.addCanvasImage(this.wallsBack, 'walls-left', walls.left);
     this.addCanvasImage(this.wallsBack, 'walls-right', walls.right);
-    const floor = buildFloor(L.cols, L.rows, (gx, gy) => (gx >= 0 && gy >= 0 && gx < L.cols && gy < L.rows ? this.built.floor[gy * L.cols + gx] : null), 1, 0, false);
+    const floor = buildFloor(L.cols, L.rows, (gx, gy) => (gx >= 0 && gy >= 0 && gx < L.cols && gy < L.rows ? this.built.floor[gy * L.cols + gx] : null), 1, 40, false);
     this.addCanvasImage(this.floorLayer, 'floor', floor);
+    // animated porthole with fish in the front wall below the walkway (bottom-right, as in the reference)
+    if (!this.anims.exists('porthole-fish')) {
+      this.anims.create({ key: 'porthole-fish', frames: Array.from({ length: 8 }, (_, i) => ({ key: 'props', frame: `porthole-fish/${i}` })), frameRate: 5, repeat: -1 });
+    }
+    const pv = L.rows * 0.62;
+    this.porthole = this.add.sprite(isoX(L.cols, pv), isoY(L.cols, pv) + 20, 'props', 'porthole-fish/0');
+    this.porthole.play('porthole-fish');
+    this.animated.push(this.porthole); // paused with reduced motion / stopped like the other animated props
+    this.floorLayer.add(this.porthole);
 
     // wall-mounted screens and signs
     for (const f of L.walls) {
@@ -355,7 +366,8 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
 
     // front railing (walls_front): fades when a whale is behind it
     for (let gx = 0; gx < L.cols; gx++) this.addRailing('railing-l', gx, L.rows - 1);
-    for (let gy = 0; gy < L.rows; gy++) this.addRailing('railing-r', L.cols - 1, gy);
+    // the right edge keeps its railing only where no furniture stands against it (bookshelves, aquarium)
+    for (let gy = 0; gy < L.rows; gy++) if (!this.built.blocked[gy * L.cols + L.cols - 1]) this.addRailing('railing-r', L.cols - 1, gy);
     this.addRailing('railing-post', L.cols - 1, L.rows - 1);
 
     // outside coral clusters
@@ -436,10 +448,11 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     if (p.id) this.propImgs.set(p.id, imgs);
     if (p.sprite.startsWith('monitor') && p.id) {
       this.monitors.set(p.id.replace('-monitor', ''), imgs[0]);
-      this.lighting.addScreen(p.id, isoX(p.gx + 0.55, p.gy + 0.75), isoY(p.gx + 0.55, p.gy + 0.75) - 32);
+      // soft screen light on the face of the whale seated behind the desk (the screen faces it)
+      this.lighting.addScreen(p.id, isoX(p.gx + 0.45, p.gy - 0.25), isoY(p.gx + 0.45, p.gy - 0.25) - 40);
     }
     if (p.sprite === 'ops-center-console') {
-      this.lighting.addScreen('ops', isoX(p.gx + 1.5, p.gy + 1), isoY(p.gx + 1.5, p.gy + 1) - 36, 0x5cb3ea, 1.0);
+      this.lighting.addScreen('ops', isoX(p.gx - 0.3, p.gy + 1.4), isoY(p.gx - 0.3, p.gy + 1.4) - 40, 0x89b3f8, 0.35);
       this.lighting.setScreenOn('ops', true);
     }
     if (p.id === 'approval-box') this.mailbox = imgs[0];
@@ -645,7 +658,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     const L = this.built.layout;
     return {
       x0: isoX(0, L.rows) + 8, x1: isoX(L.cols, 0) - 8,
-      y0: isoY(0, 0) - L.wallHeight - 34, y1: isoY(L.cols, L.rows) + 12,
+      y0: isoY(0, 0) - L.wallHeight - 34, y1: isoY(L.cols, L.rows) + 58,
     };
   }
 
@@ -684,7 +697,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     const top = Math.abs(Phaser.Math.Clamp(0, xa, xb)) / 2 - L.wallHeight - 46;
     const fx = isoX(L.cols, L.rows);
     const xf = Phaser.Math.Clamp(fx, xa, xb);
-    const bottom = (xf <= fx ? isoY(L.cols, L.rows) - (fx - xf) / 2 : isoY(L.cols, L.rows) - (xf - fx) / 2) + 40;
+    const bottom = (xf <= fx ? isoY(L.cols, L.rows) - (fx - xf) / 2 : isoY(L.cols, L.rows) - (xf - fx) / 2) + 58;
     const lo = Math.max(b.y0, top) + hh, hi = Math.min(b.y1, bottom) - hh;
     const cy = lo > hi ? (lo + hi) / 2 : Phaser.Math.Clamp(my, lo, hi);
     if (cx !== mx || cy !== my) cam.centerOn(cx, cy);

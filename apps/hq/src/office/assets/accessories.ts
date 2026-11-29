@@ -193,7 +193,7 @@ function drawEyes(item: string, dir: WhaleDir, S: number): PixelCanvas {
   return p.pc;
 }
 
-function drawFin(item: string, _dir: WhaleDir, S: number): PixelCanvas {
+function drawFin(item: string, dir: WhaleDir, S: number): PixelCanvas {
   const p = new Pen(S);
   switch (item) {
     case 'mug':
@@ -213,10 +213,17 @@ function drawFin(item: string, _dir: WhaleDir, S: number): PixelCanvas {
       break;
     case 'laptop':
       p.poly([-6, -11, 5, -13, 5, -3, -6, -1], c('n2'));
-      p.poly([-5, -10, 4, -11.8, 4, -4, -5, -2], c('n1'));
-      p.line(-4, -8, 1, -9, c('w2'));
-      p.line(-4, -6, 3, -7.2, c('l1'));
-      p.line(-4, -4, 0, -4.8, c('w3'));
+      if (dir === 'se') {
+        // facing the camera the whale looks at the screen: we see the lid's back with a glowing logo
+        p.poly([-5, -10, 4, -11.8, 4, -4, -5, -2], c('n3'));
+        p.ell(-0.5, -6.8, 1.4, 1.4, c('p6'));
+        p.line(-6, -11, 5, -13, c('w3'));
+      } else {
+        p.poly([-5, -10, 4, -11.8, 4, -4, -5, -2], c('n1'));
+        p.line(-4, -8, 1, -9, c('w2'));
+        p.line(-4, -6, 3, -7.2, c('l1'));
+        p.line(-4, -4, 0, -4.8, c('w3'));
+      }
       p.poly([-6, -1, 5, -3, 9, -1, -2, 1.5], c('n3'));
       p.pc.outline(c('n0'));
       break;

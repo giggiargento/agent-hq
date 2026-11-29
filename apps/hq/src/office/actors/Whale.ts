@@ -151,7 +151,9 @@ export class Whale {
   tagH(): number { return this.tag.height; }
   hasBubble(): boolean { return this.bubbleKey !== '' && !this.host.frozen; }
   bubbleX0(): number { return this.feetX + 4 - 9.5; }
-  bubbleY1(): number { return this.feetY - Math.round(this.lift) - 70; }
+  bubbleY1(): number { return this.feetY - Math.round(this.lift) - this.headTop() - 2; }
+  /** Height of the visible head top above the feet: spout when shown, otherwise the hat / dome. */
+  private headTop(): number { return this.spout.visible ? 68 : 60; }
   bubbleW(): number { return this.bubbleImg.width; }
   bubbleH(): number { return this.bubbleImg.height; }
   hasBadge(): boolean { return this.badge.visible; }
@@ -403,7 +405,7 @@ export class Whale {
     this.hoverRing.setVisible(this.hovered && !this.selected);
     this.arrow.setVisible(this.selected);
     if (this.selected) {
-      const top = this.bubbleImg.visible ? this.bubbleImg.y - 26 : this.feetY - Math.round(this.lift) - 80;
+      const top = this.bubbleImg.visible ? this.bubbleImg.y - 26 : this.feetY - Math.round(this.lift) - this.headTop() - 12;
       this.arrow.setPosition(this.feetX, top + (h.reducedMotion ? 0 : Math.round(Math.sin(now / 220) * 2)));
     }
   }
@@ -450,7 +452,7 @@ export class Whale {
     this.ring.setPosition(fx, fy);
     this.hoverRing.setPosition(fx, fy);
     this.tag.setPosition(fx, fy + 6 + this.tagDrop);
-    const headY = fy - lift - 68; // above the round head + spout
+    const headY = fy - lift - this.headTop(); // just above the actual head top (spout or hat)
     this.bubbleImg.setPosition(fx + 4, headY - 2 - this.bubbleLift);
     this.badge.setPosition(fx + 18, headY + 18);
     this.pauseIcon.setPosition(fx, headY - 2);

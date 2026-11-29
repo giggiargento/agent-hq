@@ -49,15 +49,17 @@ export class SpriteLabScene extends Phaser.Scene {
       this.add.image(cx, oy, fkey).setOrigin(fl.ox / fl.pc.w, fl.oy / fl.pc.h).setScale(m);
       const P2 = (u: number, v: number, z = 0): [number, number] => [cx + (u - v) * 32 * k * m, oy + (u + v) * 16 * k * m - z * k * m];
       const props = k === 1 ? 'props' : `props@${S}`;
+      // same as the game: the whale sits behind the desk facing the camera (SW = mirrored SE), chair behind
+      // it, monitor screen facing the whale (we see its back), keyboard on the whale's side
+      const [chx, chy] = P2(1, 0);
+      this.add.image(chx, chy, props, 'chair-office').setScale(m);
+      this.add.image(chx, chy, props, 'chair-office-back-n').setScale(m);
+      const [wx, wy] = P2(0.5, -0.5);
+      this.addWhale(S, wx, wy - 5 * k * m, 'type', 'se', m, true);
       const [dx, dy] = P2(2, 1);
       this.add.image(dx, dy, props, 'desk-basic').setScale(m);
       const [mx, my] = P2(1, 1);
       this.add.image(mx, my, props, 'monitor-code').setScale(m);
-      const [chx, chy] = P2(1, 2);
-      this.add.image(chx, chy, props, 'chair-office').setScale(m);
-      const [wx, wy] = P2(0.5, 1.5);
-      this.addWhale(S, wx, wy - 5 * k * m, 'type', 'ne', m);
-      this.add.image(chx, chy, props, 'chair-office-back').setScale(m);
       this.addWhale(S, cx - 70, 600, 'idle', 'se', m);
       this.addWhale(S, cx + 70, 600, 'walk', 'se', m);
       this.label('IDLE', cx - 70, 618, 2, P.n4);
@@ -70,16 +72,17 @@ export class SpriteLabScene extends Phaser.Scene {
     this.fit();
   }
 
-  private addWhale(S: number, x: number, y: number, anim: string, dir: 'se' | 'ne', m: number): void {
+  private addWhale(S: number, x: number, y: number, anim: string, dir: 'se' | 'ne', m: number, flip = false): void {
     const tex = whaleKey('blue', S);
-    const body = this.add.sprite(x, y, tex).setScale(m);
+    const body = this.add.sprite(x, y, tex).setScale(m).setFlipX(flip);
     body.play(animKey(tex, anim, dir));
     const acc: LabWhale['acc'] = [];
     acc.push({ img: this.add.image(x, y, tex, 'whale-base/spout_idle/00').setScale(m), slot: 'head' });
     for (const [slot, item] of [['eyes', 'glasses'], ['head', 'headset']] as const) {
       acc.push({ img: this.add.image(x, y, accessoriesKey(S), `${slot}-${item}/${dir}`).setScale(m), slot });
     }
-    this.whales.push({ body, acc, m });
+    for (const a of acc) a.img.setFlipX(flip);
+    this.whales.push({ body, acc, m: flip ? -m : m });
   }
 
   private fit(): void {
@@ -97,7 +100,8 @@ export class SpriteLabScene extends Phaser.Scene {
       const a = (f.customData as { anchors?: Record<'head' | 'eyes', number[]> }).anchors;
       if (!a) continue;
       const px = f.pivotX * f.width, py = f.pivotY * f.height;
-      for (const { img, slot } of w.acc) img.setPosition(w.body.x + (a[slot][0] - px) * w.m, w.body.y + (a[slot][1] - py) * w.m);
+      // m < 0 marks a mirrored whale: anchors mirror horizontally around the pivot
+      for (const { img, slot } of w.acc) img.setPosition(w.body.x + (a[slot][0] - px) * w.m, w.body.y + (a[slot][1] - py) * Math.abs(w.m));
     }
   }
 }
