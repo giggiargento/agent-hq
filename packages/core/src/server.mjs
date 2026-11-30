@@ -9,6 +9,7 @@ import { Knowledge } from './knowledge.mjs';
 import { resolveMode, setManualMode, clearManualMode, normalizeSchedule } from './modes.mjs';
 import { seedSandbox } from './seed.mjs';
 import { listTickets } from './tickets.mjs';
+import { syncLinearTickets } from './linear-sync.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const LEGACY = resolve(here, '../../dashboard/index.html');
@@ -174,7 +175,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
       }
       if (req.method === 'GET' && p === '/api/tickets') {
         const { core } = pick(url);
-        return json(res, 200, listTickets(knowledgeOf(core), { cycle: url.searchParams.get('cycle') || undefined, assignee: url.searchParams.get('assignee') || undefined }));
+        return json(res, 200, { ...listTickets(knowledgeOf(core), { cycle: url.searchParams.get('cycle') || undefined, assignee: url.searchParams.get('assignee') || undefined }), lastSync: core.store.getFlag('linear.lastSync') || null, syncing: busy.real === 'linear-sync' });
       }
       if (req.method === 'GET' && p === '/api/entity') {
         const { core } = pick(url);
@@ -232,6 +233,8 @@ export function startServer(cores, { port, onShutdown } = {}) {
       if (p === '/api/cycle') { const g = workGate(inst); if (g) return json(res, 409, { error: g }); return json(res, 202, background(inst, 'cycle', () => core.tick({ sensors: body.sensors !== false, force: !!body.force, manual: true, maxRuns: body.maxRuns ?? Infinity }))); }
       if (p === '/api/queue/run') { const g = workGate(inst); if (g) return json(res, 409, { error: g }); return json(res, 202, background(inst, 'queue', () => core.runQueue({ manual: true, maxRuns: body.maxRuns ?? Infinity, agentId: body.agentId }))); }
       if ((m = p.match(/^\/api\/sensors\/([\w-]+)\/run$/))) { const g = workGate('real'); if (g) return json(res, 409, { error: g }); return json(res, 202, background('real', `sensor:${m[1]}`, async () => { await real.runSensors({ ids: [m[1]], force: true }); real.processTriggers(); })); }
+      // Read-only Linear sync via the Claude connector (1 Haiku run). Allowed in any mode except Rest; honors kill switch and budget.
+      if (p === '/api/tickets/sync') { if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' }); if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' }); return json(res, 202, background('real', 'linear-sync', async () => { const r = await syncLinearTickets(real, knowledgeOf(real)); real.log('[linear-sync] ' + JSON.stringify(r)); })); }
       if (p === '/api/stop') { for (const c of Object.values(cores)) c.setStopped(!!body.on); return json(res, 200, { stopped: real.isStopped() }); }
       if (p === '/api/stop-now') { let n = 0; for (const c of Object.values(cores)) n += c.stopNow(); stopReplay(); return json(res, 200, { stopped: true, interrupted: n }); }
       if (p === '/api/resume') { for (const c of Object.values(cores)) { c.store.setFlag('paused', false); c.store.setFlag('pausedUntil', null); c.store.setFlag('pausedReason', null); c.store.emit('system.resumed', { payload: { by: 'human' } }); } return json(res, 200, { ok: true }); }

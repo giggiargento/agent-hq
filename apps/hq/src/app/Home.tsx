@@ -37,6 +37,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
   const [stripH, setStripH] = useState(() => { try { return Math.min(420, Math.max(160, Number(localStorage.getItem('hq.stripH')) || 220)); } catch { return 220; } });
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [inits, setInits] = useState<Initiative[] | null>(null);
+  const [sync, setSync] = useState<{ lastSync: { at: string; upserted: number } | null; syncing: boolean }>({ lastSync: null, syncing: false });
   const inst = snap?.instance;
 
   useEffect(() => { try { localStorage.setItem('hq.strip', stripOpen ? '1' : '0'); localStorage.setItem('hq.stripH', String(stripH)); } catch { /* ignore */ } }, [stripOpen, stripH]);
@@ -52,7 +53,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
 
   const load = useCallback(() => {
     if (!inst) return;
-    get('/api/tickets', inst).then((r) => setTickets(r.items || [])).catch(() => setTickets([]));
+    get('/api/tickets', inst).then((r) => { setTickets(r.items || []); setSync({ lastSync: r.lastSync || null, syncing: !!r.syncing }); }).catch(() => setTickets([]));
     get('/api/entities?type=initiative', inst).then((r) => setInits(r.items || [])).catch(() => setInits([]));
   }, [inst]);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
@@ -143,7 +144,16 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
                 </section>
               );
             }))}
-            {tab === 'tickets' && <div className="small mute" style={{ marginTop: 8 }}>Tickets de Linear (solo lectura). Las iniciativas de los agentes están en la pestaña “Iniciativas”.</div>}
+            {tab === 'tickets' && (
+              <div className="row small mute" style={{ marginTop: 8 }}>
+                <span className="grow">Tickets de Linear (solo lectura). Las iniciativas de los agentes están en la pestaña “Iniciativas”.</span>
+                {inst === 'real' && <>
+                  <span>{sync.syncing ? 'Actualizando desde Linear…' : sync.lastSync ? `Última actualización: ${new Date(sync.lastSync.at).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })} · ${sync.lastSync.upserted} tickets` : 'Nunca actualizado'}</span>
+                  <button className="btn sm" disabled={sync.syncing} data-tip="Lee tus tickets con el conector de Linear de Claude (1 ejecución Haiku, solo lectura)"
+                    onClick={() => { setSync((v) => ({ ...v, syncing: true })); act(() => post('/api/tickets/sync'), 'Actualizando desde Linear (tarda 1–2 min)'); setTimeout(load, 5000); }}>Actualizar desde Linear</button>
+                </>}
+              </div>
+            )}
 
             {tab === 'initiatives' && (inits === null ? <Empty>Cargando…</Empty> : (
               <>

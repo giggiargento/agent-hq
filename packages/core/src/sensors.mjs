@@ -33,7 +33,7 @@ async function itemsFromHttp(s) {
   return [{ id: 'value', summary: String(node).slice(0, 200), h: hash(node) }];
 }
 
-async function itemsFromLlm(ws, store, s) {
+export async function itemsFromLlm(ws, store, s) {
   const budget = checkBudget({ ws: ws.workspace, agent: null, store });
   if (!budget.ok) throw new Error(`budget: ${budget.reason}`);
   const claude = findClaude(ws.runtime.claudeBin);
