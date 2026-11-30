@@ -14,7 +14,8 @@
     "phase0": "node scripts/phase0-smoke.mjs",
     "test:guard": "node --test packages/guard/test/guard.test.mjs",
     "test": "node --test packages/core/test/*.test.mjs packages/guard/test/*.test.mjs",
-    "acore": "node packages/cli/src/acore.mjs"
+    "acore": "node packages/cli/src/acore.mjs",
+    "package": "node scripts/package.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

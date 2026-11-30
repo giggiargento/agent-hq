@@ -9,3 +9,4 @@ data/
 # Local tooling
 .claude/
 apps/hq/dist/
+release/
