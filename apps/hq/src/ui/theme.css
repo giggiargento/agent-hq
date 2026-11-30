@@ -36,8 +36,10 @@
   --info: var(--aqua);
 
   --px: 2px;
-  --font: 'Pixelify Sans', ui-rounded, system-ui, sans-serif;
-  --font-label: 'Pixelify Sans', ui-rounded, system-ui, sans-serif;
+  /* Readable rounded sans for running text; pixel font only for titles, tabs and the dock. */
+  --font: 'Nunito', 'Segoe UI', system-ui, sans-serif;
+  --font-pixel: 'Pixelify Sans', ui-rounded, system-ui, sans-serif;
+  --font-label: var(--font);
   --drop: drop-shadow(0 4px 0 rgba(4, 7, 24, .55)) drop-shadow(0 10px 14px rgba(4, 7, 24, .35));
   --t-fast: 120ms; --t-med: 200ms;
 }
@@ -86,6 +88,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .px-texture { background-image: radial-gradient(rgba(155, 220, 245, .045) 1px, transparent 1.6px), linear-gradient(180deg, var(--panel-top), var(--panel-bot)); background-size: 28px 28px, 100% 100%; }
 
 /* ---------- Typography ---------- */
+.h1, .h2, .tab, .dock-btn { font-family: var(--font-pixel); }
 .h1 { font-size: 26px; font-weight: 700; color: var(--title); text-shadow: 0 2px 0 var(--ink); }
 .h2 { font-size: 19px; font-weight: 700; color: var(--title); text-shadow: 0 2px 0 var(--ink); letter-spacing: .3px; }
 .h3 { font-size: 17px; font-weight: 600; color: var(--pearl); }

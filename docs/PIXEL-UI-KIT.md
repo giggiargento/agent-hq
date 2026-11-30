@@ -26,7 +26,8 @@ La paleta completa es la de [PIXEL-ART-SPEC.md](PIXEL-ART-SPEC.md) §2.
 ## 3. Tipografía
 | Uso | Fuente | Tamaño |
 |---|---|---|
-| Texto y títulos | **Pixelify Sans** (400/600/700) | 14–24 px |
+| Títulos (`.h1`, `.h2`), pestañas y dock | **Pixelify Sans** (400/600/700) | 15–26 px |
+| Texto, etiquetas, botones, formularios y tablas | **Nunito** (400/600/700/800), legible en tamaños chicos | 13–17 px |
 | Etiquetas y rótulos | **Silkscreen** (mayúsculas, tracking +1) | 11 px |
 | Datos técnicos | monoespaciada del sistema | 13 px |
 
