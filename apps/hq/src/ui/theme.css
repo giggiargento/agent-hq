@@ -203,12 +203,8 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 
 /* ---------- Tooltip ---------- */
 [data-tip] { position: relative; }
-[data-tip]:hover::after, [data-tip]:focus-visible::after {
-  content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 10px); transform: translateX(-50%); z-index: 50; pointer-events: none;
-  background: #040E45; color: var(--pearl); padding: 6px 9px; font-size: 14px; font-weight: 500; white-space: nowrap;
-  box-shadow: 0 -2px 0 0 var(--outline), 0 2px 0 0 var(--outline), -2px 0 0 0 var(--outline), 2px 0 0 0 var(--outline), inset 0 2px 0 0 rgba(255, 226, 122, .35);
-  animation: pop var(--t-fast) steps(2);
-}
+.tooltip { position: fixed; z-index: 100; pointer-events: none; padding: 6px 9px; font-size: 14px; font-weight: 500; line-height: 1.35;
+  background: var(--c-ink, #3B2A20); color: var(--c-wall, #F8ECDB); white-space: normal; overflow-wrap: anywhere; animation: pop var(--t-fast) steps(2); }
 
 /* ---------- Cards, lists, tables ---------- */
 .card { padding: 11px 13px; background: linear-gradient(180deg, #0C1F8C, #0A1A74); margin: 4px;
@@ -360,7 +356,6 @@ a, .lnk { color: var(--c-sky-d); }
 .bubble::before { background: #FFFFFF; }
 .bubble.me, .bubble.me::before { background: #FCE7B8; }
 .bubble.sys, .bubble.sys::before { background: var(--c-wainscot); color: var(--c-ink-2); }
-[data-tip]:hover::after, [data-tip]:focus-visible::after { background: var(--c-ink); color: var(--c-wall); box-shadow: none; }
 
 .card { background: var(--c-paper); box-shadow: 0 0 0 2px var(--c-base), inset 0 -2px 0 0 var(--c-wainscot); }
 .card.click:hover { filter: none; background: #FFF3E0; }
