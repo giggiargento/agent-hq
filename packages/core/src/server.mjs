@@ -10,7 +10,7 @@ import { resolveMode, setManualMode, clearManualMode, normalizeSchedule } from '
 import { seedSandbox } from './seed.mjs';
 import { listTickets } from './tickets.mjs';
 import { syncLinearTickets, loadTicketDetail } from './linear-sync.mjs';
-import { translatePlain } from './plain.mjs';
+import { translatePlain, untranslated } from './plain.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const LEGACY = resolve(here, '../../dashboard/index.html');
@@ -113,6 +113,24 @@ export function startServer(cores, { port, onShutdown } = {}) {
     }
     for (const c of clients) c.write(': ping\n\n');
   }, 1000);
+
+  // Auto-housekeeping so Giggi never has to press buttons: in Working Mode, refresh Linear tickets
+  // every 3 h (each sync also brings the idioma Giggi line) and translate new decisions/tasks.
+  // Read-only, honors kill switch and Rest; skips while the real instance is busy.
+  const AUTO_SYNC_MS = 3 * 3600_000;
+  async function autoHousekeeping() {
+    try {
+      if (mode().mode !== 'working' || real.isStopped() || busy.real) return;
+      const last = Date.parse(real.store.getFlag('linear.lastSync')?.at || 0) || 0;
+      if (Date.now() - last > AUTO_SYNC_MS) {
+        return background('real', 'linear-sync', async () => { const r = await syncLinearTickets(real, knowledgeOf(real)); real.log('[auto linear-sync] ' + JSON.stringify(r)); });
+      }
+      const u = untranslated(real);
+      if (u.decisions.length || u.tasks.length) background('real', 'plain-translate', async () => { const r = await translatePlain(real); real.log('[auto plain] ' + JSON.stringify(r)); });
+    } catch (e) { real.log('[auto] ' + e.message); }
+  }
+  setTimeout(autoHousekeeping, 20_000);
+  setInterval(autoHousekeeping, 5 * 60_000);
 
   function serveStatic(res, p) {
     if (!existsSync(APP_DIST)) {
