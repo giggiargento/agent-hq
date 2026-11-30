@@ -790,7 +790,7 @@ export default class Office extends View {
       els.push(div().absolute().left(mx + (sx - 8) * S).top(surf - (sy + 8) * S).w((sw + 16) * S).h((sh + 16) * S).rounded(12 * S)
         .bg({ working: "#8fc0ff", blocked: "#ff8a8a", done: "#8af0a8" }[a.status] ?? "#8fc0ff").opacity(0.26));
     }
-    return els;
+    return els.map((e) => e.passthrough());
   }
 
   // A speech bubble over the middle of a box `boxW` sprite px wide.

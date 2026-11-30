@@ -24,6 +24,8 @@ export class Node {
   text_size(n: number) { return this.s({ fontSize: n }); } font_bold() { return this.s({ fontWeight: 700 }); } text_color(c: string) { return this.s({ color: c }); }
   whitespace_nowrap() { return this.s({ whiteSpace: 'nowrap' }); } truncate() { return this.s({ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }); }
   cursor_pointer() { return this.s({ cursor: 'pointer' }); }
+  /** Purely visual layer (night wash, glows, alarm): never swallows clicks meant for the people underneath. */
+  passthrough() { return this.s({ pointerEvents: 'none' }); }
   tooltip(t: string) { this.tip = t; return this; }
   on_click(f: () => void) { this.click = f; return this; } on_hover(f: (h: boolean, cx: any) => void) { this.hover = f; return this; } on_size_change() { return this; }
   when(c: boolean, f: (n: Node) => Node) { return c ? f(this) : this; }
