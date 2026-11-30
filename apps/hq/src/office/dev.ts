@@ -22,6 +22,22 @@ if (params.get('view') === 'whales' || params.get('view') === 'corals') {
   throw new Error('whale sheet view (office not mounted)');
 }
 
+// `?view=station[&debug=1]`: the rebuilt station composition (art approval checkpoint; the live office is untouched)
+if (params.get('view') === 'station') {
+  const host = document.getElementById('office')!;
+  const panel = document.getElementById('panel')!;
+  void import('./station/StationScene').then(({ mountStationView }) => {
+    const { scene } = mountStationView(host, params.get('debug') === '1');
+    (window as unknown as { station: unknown }).station = scene;
+    for (const m of ['working', 'sandbox', 'rest', 'stopped'] as OfficeMode[]) {
+      const b = document.createElement('button'); b.textContent = m; b.onclick = () => scene.setMode(m); panel.appendChild(b);
+    }
+    let dbg = params.get('debug') === '1';
+    const b = document.createElement('button'); b.textContent = 'nav debug (G)'; b.onclick = () => { dbg = !dbg; scene.setDebug(dbg); }; panel.appendChild(b);
+  });
+  throw new Error('station view (live office not mounted)');
+}
+
 const el = document.getElementById('office')!;
 const log = document.getElementById('log')!;
 // `?view=slice`: the art vertical slice (one corner at full quality) instead of the whole office
