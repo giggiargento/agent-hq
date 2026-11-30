@@ -322,7 +322,8 @@ export default class Office extends View {
     this.away = here.filter((a) => place[a.address].spot !== "desk").map((a) => this.desk[a.address]);
     if (this.cat.goal === "sleep" && !this.away.includes(this.cat.desk)) this.wanderCat();
 
-    const alarmed = here.filter((a) => a.status === "blocked" && now - (this.blockedSince[a.address] ?? now) > ALARM_AFTER);
+    // Whalemate: waiting on Giggi (needs_approval) is a raised hand, not a fire alarm; only real errors ring.
+    const alarmed = here.filter((a) => a.status === "blocked" && (a as any).raw === "error" && now - (this.blockedSince[a.address] ?? now) > ALARM_AFTER);
     const people = here.map((a) => {
       const p = place[a.address];
       const start = this.started ? g.door : null;

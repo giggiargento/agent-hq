@@ -3,7 +3,7 @@
 // Nameplate = agent name · current task; sticky note = ticket key found in the current task; interns = sub-tasks created by another agent.
 import type { Snapshot } from '../../api/client';
 
-interface HAgent { address: string; status: string; tab: string; space: string; space_name: string; tab_name: string; title: string; pane: string; focused: boolean; program: { key: string; name: string }; app: string }
+interface HAgent { raw?: string; address: string; status: string; tab: string; space: string; space_name: string; tab_name: string; title: string; pane: string; focused: boolean; program: { key: string; name: string }; app: string }
 const store = { agents: [] as HAgent[], terminals: [] as any[], panes: [] as any[], changed: {} as Record<string, number>, working: {} as Record<string, number>, onFocus: (_id: string) => {} };
 const since = new Map<string, { status: string; at: number }>();
 const REST_AGE = 60 * 60 * 1000; // rest / disabled agents count as idle for long enough to nap
@@ -31,7 +31,7 @@ export function setEngine(snap: Snapshot | null, names: Record<string, string>, 
     const idleLong = status === 'idle' && (rest || !a.enabled);
     store.changed[a.id] = idleLong ? now - REST_AGE : at;
     if (status === 'working') store.working[a.id] = at;
-    store.agents.push({ address: a.id, status: rest && status === 'working' ? 'idle' : status, tab: a.id, space: a.id, space_name: names[a.id] || a.name, tab_name: mine?.intent || '', title: mine ? `${mine.intent}${mine.input?.title ? ` · ${mine.input.title}` : ''}` : '', pane: a.id, focused: selected === a.id, program: { key: 'claude', name: 'Claude' }, app: 'claude' });
+    store.agents.push({ raw: a.state, address: a.id, status: rest && status === 'working' ? 'idle' : status, tab: a.id, space: a.id, space_name: names[a.id] || a.name, tab_name: mine?.intent || '', title: mine ? `${mine.intent}${mine.input?.title ? ` · ${mine.input.title}` : ''}` : '', pane: a.id, focused: selected === a.id, program: { key: 'claude', name: 'Claude' }, app: 'claude' });
     if (key) store.panes.push({ pane: a.id, branch: key });
     if (rest) store.changed[a.id] = now - REST_AGE;
   }

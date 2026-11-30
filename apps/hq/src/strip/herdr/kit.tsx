@@ -63,6 +63,8 @@ export function toReact(n: any, key: string | number = 0): ReactNode {
   const node = n as Node;
   const style: CSSProperties = { boxSizing: 'border-box', ...node.style };
   if (node.anims.length) style.animation = node.anims.map(animCss).join(',');
+  // With animations off (reduced motion) the element rests at the loop's lighter end, not full opacity.
+  const op = node.anims.find((a) => a.prop === 'opacity'); if (op && style.opacity == null) style.opacity = Math.min(op.from, op.to) || op.to;
   if (node.trans.length) style.transition = node.trans.join(',');
   const props: any = { key: node.key ?? key, style, title: node.tip };
   if (node.click) { props.onClick = node.click; style.cursor = style.cursor || 'pointer'; }
