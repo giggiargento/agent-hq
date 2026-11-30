@@ -3,9 +3,12 @@
 import { unlinkSync, existsSync } from 'node:fs';
 import { itemsFromLlm } from './sensors.mjs';
 
+export const PLAIN_RULES = 'Idioma Giggi: español rioplatense, tuteo con vos, frases cortas. Primero qué es, en palabras de producto (pantalla, botón, usuarios). Sin jerga de código (componentes, props, endpoints, ramas): si es imprescindible, explicala entre paréntesis. Nada de relleno.';
+
 export const LINEAR_SYNC = {
   id: 'linear-tickets',
   model: 'haiku',
+  maxTurns: 16,
   tools: ['mcp__claude_ai_Linear__list_issues', 'mcp__claude_ai_Linear__list_cycles'],
   prompt: [
     'Paso 1: usá mcp__claude_ai_Linear__list_issues con assignee "me" para traer mis issues (máximo 100), excluyendo cancelados',
@@ -15,7 +18,9 @@ export const LINEAR_SYNC = {
     'Para cada issue devolvé: id = identificador (ej. DEV-1234), summary = título, data = {',
     '"state": nombre del estado, "priority": número 0-4 de Linear, "assignee": nombre de la persona asignada,',
     '"url": URL del issue, "team": nombre del equipo, "cycleNumber": número o null, "cycleName": nombre o null,',
-    '"cycleStartsAt": fecha ISO o null, "cycleEndsAt": fecha ISO o null }.',
+    '"cycleStartsAt": fecha ISO o null, "cycleEndsAt": fecha ISO o null,',
+    '"plain": una línea (máx. 140 caracteres) que explica de qué trata el ticket para un Product Designer, en español rioplatense (vos), sin jerga técnica, en palabras de producto ("la pantalla X", "los usuarios que Z"); claves de ticket y nombres de pantallas/personas tal cual }.',
+    PLAIN_RULES,
   ].join(' '),
 };
 
@@ -36,6 +41,7 @@ export async function syncLinearTickets(core, knowledge) {
     if (d.assignee) data.assignee = String(d.assignee);
     if (Number.isFinite(Number(d.priority))) data.priority = Number(d.priority);
     if (d.url && /^https:\/\/linear\.app\//.test(d.url)) data.url = d.url;
+    if (d.plain) data.plain = String(d.plain).slice(0, 200);
     if (d.team) data.team = String(d.team);
     if (Number.isFinite(Number(d.cycleNumber)) && d.cycleNumber !== null) data.cycleNumber = Number(d.cycleNumber);
     if (d.cycleName) data.cycleName = String(d.cycleName);
@@ -68,7 +74,8 @@ export async function loadTicketDetail(core, knowledge, key) {
     prompt: [
       `Usá mcp__claude_ai_Linear__get_issue para traer el issue ${key} y mcp__claude_ai_Linear__list_comments para sus comentarios (una vez cada uno).`,
       `Devolvé un solo item: id = "${key}", summary = título, data = { "description": descripción del issue en markdown (máximo 4000 caracteres, "" si no tiene),`,
-      '"comments": los ÚLTIMOS 5 comentarios, del más viejo al más nuevo, cada uno { "author": nombre, "date": fecha ISO, "text": texto (máximo 600 caracteres) } }.',
+      '"comments": los ÚLTIMOS 5 comentarios, del más viejo al más nuevo, cada uno { "author": nombre, "date": fecha ISO, "text": texto (máximo 600 caracteres) },',
+      '"plain": array de 3 a 5 viñetas (strings) que explican el ticket: qué es, por qué importa, en qué estado está, qué se espera de Giggi (Product Designer). ' + PLAIN_RULES + ' }.',
     ].join(' '),
   });
   const it = items.find((x) => String(x.id).toUpperCase() === key) || items[0];
@@ -76,7 +83,8 @@ export async function loadTicketDetail(core, knowledge, key) {
   const d = it.data || {};
   const desc = String(d.description || '').slice(0, 4000).trim();
   const comments = (Array.isArray(d.comments) ? d.comments : []).slice(-5);
-  const body = [desc || '_Sin descripción._', '', '## Comentarios recientes', '',
+  const plain = (Array.isArray(d.plain) ? d.plain : String(d.plain || '').split('\n')).map((x) => String(x).replace(/^[-•*\s]+/, '').trim()).filter(Boolean).slice(0, 5);
+  const body = [...(plain.length ? ['## En idioma Giggi', '', ...plain.map((x) => `- ${x}`), '', '## Original', ''] : []), desc || '_Sin descripción._', '', '## Comentarios recientes', '',
     ...(comments.length ? comments.map((c) => `**${String(c.author || '?')}** · ${String(c.date || '').slice(0, 10)}\n\n${String(c.text || '').slice(0, 600)}\n`) : ['_Sin comentarios._'])].join('\n');
   const detailAt = new Date().toISOString();
   knowledge.record({ type: 'ticket', id, data: { key, title: knowledge.get('ticket', id).data.title, detailAt }, body, provenance: { ...PROV, agent: 'sync:linear-detail' } });

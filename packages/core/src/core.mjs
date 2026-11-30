@@ -302,6 +302,7 @@ export class Core {
       tasks: this.store.listTasks({ limit: 60 }),
       decisions: this.store.listDecisions({ limit: 60 }),
       runs: this.store.listRuns(40),
+      plain: this.store.getFlag('plain.items') || {},
       sensors: (W.sensors || []).map((s) => { const st = this.store.getSensor(s.id); return { id: s.id, kind: s.kind, type: s.type, schedule: s.schedule, enabled: s.enabled !== false && this.store.getOverride(`sensor.${s.id}.enabled`) !== false, lastRunAt: st?.last_run_at, lastDiffAt: st?.last_diff_at, lastError: st?.last_error }; }),
       overrides: this.store.listOverrides(),
     };

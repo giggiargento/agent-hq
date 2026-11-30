@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { post, type Decision, type Task } from '../api/client';
 import { Icon } from '../ui/icons';
 import { ago, StatePill } from '../ui/kit';
+import { usePlain, Untranslated } from './plain';
 
 export type Act = (fn: () => Promise<any>, ok?: string) => void;
 
@@ -30,6 +31,9 @@ export function DecisionCard({ d, instance, act, compact }: { d: Decision; insta
   const [note, setNote] = useState('');
   const [choice, setChoice] = useState(d.options?.[0] || '');
   const [showArgs, setShowArgs] = useState(false);
+  const [tech, setTech] = useState(false);
+  const { on, map } = usePlain();
+  const pl = on ? map[d.id] : undefined;
   const resolve = (status: 'approved' | 'rejected') => act(() => post(`/api/decisions/${d.id}/resolve`, { status, note: note || undefined, choice: d.options?.length ? choice : undefined, instance }), status === 'approved' ? 'Aprobada' : 'Rechazada');
   const copy = () => navigator.clipboard?.writeText(typeof d.proposedAction?.args?.body === 'string' ? d.proposedAction.args.body : JSON.stringify(d.proposedAction?.args, null, 2));
   return (
@@ -40,8 +44,10 @@ export function DecisionCard({ d, instance, act, compact }: { d: Decision; insta
         {d.actionClass && <span className="chip">{d.actionClass}</span>}
         <span className="grow" /><span className="mute">{ago(d.createdAt)}</span>
       </div>
-      <div className="h3" style={{ margin: '6px 0' }}><Linkify text={d.title} /></div>
-      {!compact && d.context && <div className="px-inset pre small" style={{ padding: 8, maxHeight: 180, overflow: 'auto' }}><Linkify text={d.context} /></div>}
+      <div className="h3" style={{ margin: '6px 0' }}><Linkify text={pl ? pl.title : d.title} />{on && !pl && <> <Untranslated /></>}</div>
+      {pl && !compact && pl.text && <div className="small pre" style={{ marginBottom: 6 }}><Linkify text={pl.text} /></div>}
+      {pl && !compact && d.context && <button className="btn sm ghost" onClick={() => setTech(!tech)}>{tech ? 'ocultar versión técnica' : 'ver versión técnica'}</button>}
+      {!compact && d.context && (!pl || tech) && <div className="px-inset pre small" style={{ padding: 8, maxHeight: 180, overflow: 'auto' }}>{pl && <div className="label">Original: {d.title}</div>}<Linkify text={d.context} /></div>}
       {keysIn(d.title, d.context, d.proposedAction?.args).length > 0 && <div className="row small" style={{ marginTop: 6 }}><span className="mute">Tickets:</span>{keysIn(d.title, d.context, d.proposedAction?.args).map((k) => <button key={k} className="btn sm" onClick={() => openTicket(k)}>{k}</button>)}</div>}
       {d.proposedAction && (
         <div style={{ marginTop: 6 }}>
@@ -71,13 +77,15 @@ export function DecisionCard({ d, instance, act, compact }: { d: Decision; insta
 }
 
 export function TaskRow({ t, onClick }: { t: Task; onClick?: () => void }) {
+  const { on, map } = usePlain();
+  const pl = on ? map[t.id] : undefined;
   return (
     <tr className={onClick ? 'click' : ''} onClick={onClick}>
       <td><b>{t.agentId}</b><div className="small mute">{t.intent}</div></td>
       <td><TaskStatus status={t.status} /></td>
       <td className="small dim">{t.trigger || t.createdBy}</td>
       <td className="small dim">{ago(t.updatedAt)}</td>
-      <td className="small">{(t.output?.summary || t.error || '').slice(0, 120)}</td>
+      <td className="small">{pl ? <Linkify text={pl.title} /> : <>{(t.output?.summary || t.error || '').slice(0, 120)}{on && t.output?.summary && <> <Untranslated /></>}</>}</td>
     </tr>
   );
 }

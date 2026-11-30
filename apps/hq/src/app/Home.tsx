@@ -9,6 +9,7 @@ import { AgentPanel } from '../features/AgentPanel';
 import { InboxWindow, AgentsWindow, KnowledgeWindow, UsageWindow, ActivityWindow } from '../features/windows';
 import { SettingsWindow } from '../features/Settings';
 import { TicketDrawer } from '../features/TicketDrawer';
+import { PlainToggle, usePlain, Untranslated } from '../features/plain';
 
 type Act = (fn: () => Promise<any>, ok?: string) => void;
 type Tab = 'tickets' | 'initiatives' | 'inbox';
@@ -43,6 +44,8 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
   const [inits, setInits] = useState<Initiative[] | null>(null);
   const [sync, setSync] = useState<{ lastSync: { at: string; upserted: number } | null; syncing: boolean }>({ lastSync: null, syncing: false });
   const inst = snap?.instance;
+  const { on: plainOn } = usePlain();
+  const translate = () => act(() => post('/api/plain/translate'), 'Traduciendo a idioma Giggi (1 ejecución Haiku)');
 
   useEffect(() => { try { localStorage.setItem('hq.strip', stripOpen ? '1' : '0'); localStorage.setItem('hq.stripH', String(stripH)); } catch { /* ignore */ } }, [stripOpen, stripH]);
   useEffect(() => {
@@ -83,6 +86,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
   const open = snap?.decisions.filter((d) => d.status === 'open').length ?? 0;
   const stopped = !!snap?.workspace.stopped;
   const mode = snap?.mode;
+  const sinTraducir = (snap?.decisions || []).filter((d) => d.status === 'open' && !snap?.plain?.[d.id]).length;
 
   // drag-resize of the strip
   const drag = useRef<{ y: number; h: number } | null>(null);
@@ -113,6 +117,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
         <span className="h2">Whalemate Agent HQ</span>
         <span className="small mute">{snap?.workspace.name || 'conectando…'}</span>
         <span style={{ flex: 1 }} />
+        <PlainToggle />
         <button className="btn ghost sm" onClick={() => setStripOpen((v) => !v)} data-tip="Mostrar/ocultar la oficina (tecla i)" aria-pressed={stripOpen}>{stripOpen ? 'Ocultar oficina' : 'Mostrar oficina'} <kbd>i</kbd></button>
       </header>
 
@@ -155,7 +160,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
                   <table className="tbl"><tbody>{list.map((t) => (
                     <tr key={t.key} className="click" onClick={() => setTicket(t)}>
                       <td className="mono key">{t.key}</td>
-                      <td className="ttl">{t.title}</td>
+                      <td className="ttl">{plainOn && (t as any).plain ? <>{(t as any).plain}<div className="small mute" style={{ fontWeight: 400 }}>{t.title}</div></> : <>{t.title}{plainOn && <> <Untranslated /></>}</>}</td>
                       <td><span className="chip">{t.state || '—'}</span></td>
                       <td className="small dim">{t.assignee ? names[t.assignee] || t.assignee : <span className="mute">sin asignar</span>}</td>
                       <td className="small dim">{PRIO[t.priority ?? 0]}</td>
@@ -171,6 +176,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
                   <span>{sync.syncing ? 'Actualizando desde Linear…' : sync.lastSync ? `Última actualización: ${new Date(sync.lastSync.at).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })} · ${sync.lastSync.upserted} tickets` : 'Nunca actualizado'}</span>
                   <button className="btn sm" disabled={sync.syncing} data-tip="Lee tus tickets con el conector de Linear de Claude (1 ejecución Haiku, solo lectura)"
                     onClick={() => { setSync((v) => ({ ...v, syncing: true })); act(() => post('/api/tickets/sync'), 'Actualizando desde Linear (tarda 1–2 min)'); setTimeout(load, 5000); }}>Actualizar desde Linear</button>
+                  {sinTraducir > 0 && <button className="btn sm" data-tip="1 ejecución Haiku, solo lectura" onClick={translate}>Traducir a idioma Giggi</button>}
                 </>}
               </div>
             )}
@@ -194,6 +200,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
               </>
             ))}
 
+            {tab === 'inbox' && snap && sinTraducir > 0 && inst === 'real' && <div className="row small" style={{ margin: '0 0 6px' }}><span className="mute grow">{sinTraducir} decisión(es) sin versión en idioma Giggi.</span><button className="btn sm" data-tip="1 ejecución Haiku, solo lectura" onClick={translate}>Traducir a idioma Giggi</button></div>}
             {tab === 'inbox' && snap && <div className="embed"><InboxWindow snap={snap} onClose={() => setTab('tickets')} act={act} openAgent={openAgent} /></div>}
           </div>
         </main>

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { get, post, type Snapshot, type EngineEvent, type Task } from '../api/client';
 import { Icon, WhaleAvatar } from '../ui/icons';
 import { Window, Tabs, Meter, Empty, StatePill, ago, usd } from '../ui/kit';
-import { DecisionCard, TaskRow, TaskStatus, type Act } from './common';
+import { usePlain } from './plain';
+import { DecisionCard, Linkify, TaskRow, TaskStatus, type Act } from './common';
 
 export interface WinProps { snap: Snapshot; onClose: () => void; act: Act; openAgent: (id: string, tab?: string) => void }
 const flex1 = { flex: 1 };
@@ -33,18 +34,20 @@ export function InboxWindow({ snap, onClose, act }: WinProps) {
 export function TasksWindow({ snap, onClose, act }: WinProps) {
   const [filter, setFilter] = useState<'open' | 'done' | 'all'>('open');
   const [detail, setDetail] = useState<any>(null);
+  const { on: plainOn, map: plainMap } = usePlain();
   const OPEN = ['queued', 'running', 'blocked', 'waiting_human', 'paused_budget', 'interrupted'];
   const list = snap.tasks.filter((t) => filter === 'all' || (filter === 'open' ? OPEN.includes(t.status) : !OPEN.includes(t.status)));
   const canRun = (snap.mode.mode === 'sandbox' && snap.instance === 'sandbox') || (snap.mode.mode === 'working' && snap.instance === 'real');
   const show = (id: string) => get(`/api/tasks/${id}`, snap.instance).then(setDetail);
   if (detail) {
     const t = detail.task as Task;
+    const pl = plainOn ? plainMap[t.id] : undefined;
     return (
       <Window title={`${t.agentId} · ${t.intent}`} icon="tasks" onClose={() => setDetail(null)} style={flex1}
         actions={<button className="btn sm ghost" onClick={() => setDetail(null)}>← Volver</button>}>
         <div className="row small"><TaskStatus status={t.status} /><span className="chip">prioridad {t.priority}</span><span className="chip">profundidad {t.depth}</span><span className="chip">{t.model || 'modelo —'}</span><span className="chip">{t.trigger || t.createdBy}</span></div>
         <div className="label" style={{ marginTop: 10 }}>Entrada</div><pre className="px-inset mono pre" style={{ padding: 8 }}>{JSON.stringify(t.input, null, 2)}</pre>
-        <div className="label">Resultado</div><div className="px-inset pre small" style={{ padding: 8 }}>{t.output?.summary || t.error || '—'}</div>
+        <div className="label">Resultado</div>{pl && <div className="px-inset pre small" style={{ padding: 8, marginBottom: 6 }}><b>{pl.title}</b>{pl.text && <><br /><Linkify text={pl.text} /></>}</div>}<div className="px-inset pre small" style={{ padding: 8 }}>{pl && <div className="label">Original</div>}{t.output?.summary || t.error || '—'}</div>
         <div className="label" style={{ marginTop: 8 }}>Corridas</div>
         {detail.runs.map((r: any) => <div key={r.id} className="small dim">{r.id} · {r.model} · {r.turns ?? '—'} turnos · {usd(r.cost_usd)} · {r.exit || 'en curso'}</div>)}
         <div className="label" style={{ marginTop: 8 }}>Subtareas</div>

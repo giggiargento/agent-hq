@@ -50,7 +50,7 @@ export async function itemsFromLlm(ws, store, s) {
     'Si no hay nada, respondé {"items":[]}.',
   ].join('\n');
   const r = await runClaude({
-    bin: claude.path, claudeConfigDir: ws.runtime.claudeConfigDir, cwd: ws.root, model, maxTurns: 8, settingsPath,
+    bin: claude.path, claudeConfigDir: ws.runtime.claudeConfigDir, cwd: ws.root, model, maxTurns: s.maxTurns || 8, settingsPath,
     allowedTools: [...(s.tools || []), 'ToolSearch'], permissionMode: 'dontAsk', prompt, timeoutMs: 300_000,
     extraEnv: { AGENTCORE_WORKSPACE: ws.root, AGENTCORE_DATA_DIR: ws.runtime.dataDir, AGENTCORE_AGENT_ID: `sensor:${s.id}` },
   });

@@ -1,7 +1,8 @@
 // Right-side drawer with the ticket preview: Linear fields, linked initiative, cached description/comments, and "ask an agent".
 import { useEffect, useRef, useState } from 'react';
 import { get, post, type Snapshot } from '../api/client';
-import type { Act } from './common';
+import { Linkify, type Act } from './common';
+import { usePlain, Untranslated } from './plain';
 
 export interface TicketLite { key: string; title: string; state?: string; assignee?: string; priority?: number; cycle?: { number: number; name: string; startsAt: string; endsAt: string }; url?: string; team?: string; initiative?: string }
 const PRIO = ['Sin prioridad', 'Urgente', 'Alta', 'Media', 'Baja'];
@@ -35,14 +36,21 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
     }, 4000);
   };
   const ask = () => act(() => post(`/api/agents/${agentId}/tasks`, { intent: 'user_request', input: { instruction: text.trim(), ticket: { key: t.key, title: t.title, url: t.url } }, instance: snap.instance }), `Tarea creada para ${names[agentId] || agentId}`);
+  const { on } = usePlain();
   const detailAt = entity?.data?.detailAt;
-  const body = (entity?.body || '').trim();
+  const rawBody = (entity?.body || '').trim();
+  const m = rawBody.match(/^## En idioma Giggi\s*\n([\s\S]*?)\n## Original\s*\n([\s\S]*)$/);
+  const plainBody = m ? m[1].trim() : '';
+  const body = m ? m[2].trim() : rawBody;
+  const plainLine = (entity?.data?.plain || (t as any).plain) as string | undefined;
 
   return (
     <div className="drawer-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <aside className="drawer px-frame thick" role="dialog" aria-label={`Ticket ${t.key}`}>
         <div className="row"><span className="mono key">{t.key}</span><span className="grow" /><button className="btn ghost icon sm" onClick={onClose} aria-label="Cerrar">×</button></div>
-        <div className="h2" style={{ margin: '4px 0 8px' }}>{t.title}</div>
+        <div className="h2" style={{ margin: '4px 0 8px' }}>{on && plainLine ? plainLine : t.title}</div>
+        {on && plainLine && <div className="small mute" style={{ marginBottom: 6 }}>{t.title}</div>}
+        {on && !plainLine && <div style={{ marginBottom: 6 }}><Untranslated /></div>}
         <div className="dgrid small">
           <span className="mute">Estado</span><span><span className="chip">{t.state || '—'}</span></span>
           <span className="mute">Prioridad</span><span>{PRIO[t.priority ?? 0]}</span>
@@ -53,7 +61,8 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
         </div>
         {t.url && <a href={t.url} target="_blank" rel="noreferrer" className="btn sm" style={{ alignSelf: 'flex-start', margin: '8px 0' }}>Abrir en Linear ↗</a>}
 
-        <div className="label">Descripción y comentarios</div>
+        {on && plainBody && <><div className="label">En idioma Giggi</div><div className="px-inset dbody small pre"><Linkify text={plainBody} /></div></>}
+        <div className="label">{on && plainBody ? 'Original (técnico)' : 'Descripción y comentarios'}</div>
         <div className="px-inset dbody small">{body || <span className="mute">Todavía no se cargó el detalle de este ticket.</span>}</div>
         <div className="row small mute" style={{ margin: '6px 0' }}>
           <span className="grow">{loading ? 'Leyendo desde Linear… (1 ejecución Haiku)' : detailAt ? `Cargado ${new Date(detailAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</span>

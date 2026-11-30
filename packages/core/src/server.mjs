@@ -10,6 +10,7 @@ import { resolveMode, setManualMode, clearManualMode, normalizeSchedule } from '
 import { seedSandbox } from './seed.mjs';
 import { listTickets } from './tickets.mjs';
 import { syncLinearTickets, loadTicketDetail } from './linear-sync.mjs';
+import { translatePlain } from './plain.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const LEGACY = resolve(here, '../../dashboard/index.html');
@@ -145,6 +146,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const { name, core } = pick(url);
         return json(res, 200, { ...core.snapshot(), instance: name, mode: mode(), busy: busy[name], replay: replay && { sent: replay.sent, total: replay.total } });
       }
+      if (req.method === 'GET' && p === '/api/plain') return json(res, 200, real.store.getFlag('plain.items') || {});
       if (req.method === 'GET' && p === '/api/presentation') return json(res, 200, real.ws.presentation || {});
       if (req.method === 'GET' && p === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
@@ -235,6 +237,12 @@ export function startServer(cores, { port, onShutdown } = {}) {
       if ((m = p.match(/^\/api\/sensors\/([\w-]+)\/run$/))) { const g = workGate('real'); if (g) return json(res, 409, { error: g }); return json(res, 202, background('real', `sensor:${m[1]}`, async () => { await real.runSensors({ ids: [m[1]], force: true }); real.processTriggers(); })); }
       // Read-only Linear sync via the Claude connector (1 Haiku run). Allowed in any mode except Rest; honors kill switch and budget.
       if (p === '/api/tickets/sync') { if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' }); if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' }); return json(res, 202, background('real', 'linear-sync', async () => { const r = await syncLinearTickets(real, knowledgeOf(real)); real.log('[linear-sync] ' + JSON.stringify(r)); })); }
+      if (p === '/api/plain/translate') {
+        if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' });
+        if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' });
+        if (busy.real) return json(res, 409, { error: `Instancia ocupada (${busy.real}). Probá en un momento.` });
+        return json(res, 202, background('real', 'plain-translate', async () => { const r = await translatePlain(real); real.log('[plain] ' + JSON.stringify(r)); }));
+      }
       if ((m = p.match(/^\/api\/tickets\/([A-Za-z][A-Za-z0-9]*-\d+)\/detail$/))) {
         const key = m[1].toUpperCase();
         if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' });

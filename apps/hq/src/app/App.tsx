@@ -8,6 +8,7 @@ import { AgentPanel } from '../features/AgentPanel';
 import { InboxWindow, TasksWindow, AgentsWindow, InitiativesWindow, KnowledgeWindow, UsageWindow, ActivityWindow } from '../features/windows';
 import { SettingsWindow } from '../features/Settings';
 import { Home } from './Home';
+import { PlainProvider, usePlain } from '../features/plain';
 
 export type Section = 'inbox' | 'tasks' | 'agents' | 'initiatives' | 'knowledge' | 'usage' | 'activity' | 'settings';
 const DOCK: { id: Section; label: string; icon: IconName }[] = [
@@ -17,7 +18,7 @@ const DOCK: { id: Section; label: string; icon: IconName }[] = [
 ];
 
 const OLD_UI = ['station', 'legacy'].includes(new URLSearchParams(location.search).get('office') || '');
-export default function App() { return <ToastProvider><Shell /></ToastProvider>; }
+export default function App() { return <ToastProvider><PlainProvider><Shell /></PlainProvider></ToastProvider>; }
 
 function Shell() {
   const [forced, setForced] = useState<'real' | 'sandbox' | null>(null);
@@ -29,6 +30,8 @@ function Shell() {
   const [presentation, setPresentation] = useState<any>({});
   const office = useRef<OfficeViewHandle>(null);
   const toast = useToast();
+  const { setMap } = usePlain();
+  useEffect(() => { setMap(snap?.plain || {}); }, [snap?.plain]);
 
   useEffect(() => { get('/api/presentation').then(setPresentation).catch(() => {}); }, []);
   // Leaving sandbox resets the "view real data" override.

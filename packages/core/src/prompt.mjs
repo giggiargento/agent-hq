@@ -1,3 +1,11 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** Optional plain-language style guide of the workspace (.agentcore/style/idioma-giggi.md). Generic: absent = no layer. */
+export function styleGuide(ws) {
+  try { const f = join(ws.root, '.agentcore', 'style', 'idioma-giggi.md'); return existsSync(f) ? readFileSync(f, 'utf8').trim() : ''; } catch { return ''; }
+}
+
 // Compiles an AgentSpec + task into the system prompt addendum and the task prompt. Domain-agnostic.
 export function systemPrompt({ ws, agent }) {
   const w = ws.workspace;
@@ -30,6 +38,10 @@ export function systemPrompt({ ws, agent }) {
     '- Sé eficiente: no repitas consultas ni leas más de lo necesario. Si no hay nada que hacer, cerrá enseguida.',
     '- Si la tarea supera claramente tu capacidad, podés usar `mcp__agentcore__request_escalation`.',
     '- Terminá SIEMPRE con `mcp__agentcore__complete_task` (status y resumen).');
+  const style = styleGuide(ws);
+  if (style) lines.push('', '## Estilo para lo que lee la persona (obligatorio)',
+    'Los títulos y contextos de `request_decision` y `propose_action`, el summary de `complete_task` y tus respuestas de chat deben seguir esta guía.',
+    'Los argumentos de una acción propuesta (ej. el texto de un comentario en Linear) NO se simplifican: usá el idioma y estilo propios del sistema de destino.', '', style);
   return lines.join('\n');
 }
 

@@ -25,7 +25,7 @@ export interface Snapshot {
   models: { default: string; byIntent: Record<string, string>; escalation: { allowed?: string[]; maxPerDay?: number }; forbidden: string[] };
   budget: { runs: number | null; costUsd: number | null };
   usage: { today: { runs: number; costUsd: number; inputTokens: number; outputTokens: number; cacheReadTokens: number }; byAgent: { agentId: string; runs: number; costUsd: number; outputTokens: number }[]; history: { day: string; runs: number; costUsd: number }[] };
-  agents: AgentSnap[]; tasks: Task[]; decisions: Decision[]; runs: any[];
+  agents: AgentSnap[]; tasks: Task[]; decisions: Decision[]; runs: any[]; plain?: Record<string, { title: string; text: string; at: string }>;
   sensors: { id: string; kind: string; type?: string; schedule: string; enabled: boolean; lastRunAt: string | null; lastDiffAt: string | null; lastError: string | null }[];
   overrides: Record<string, any>;
 }
