@@ -196,24 +196,25 @@ export class Mask {
   readonly w: number;
   readonly h: number;
   readonly m: Uint8Array;
-  private bb: [number, number, number, number] | null = null;
+  /** Conservative bounding box of the set pixels (a superset: kept up to date by every write, no scans). */
+  private bb: [number, number, number, number] = [0, 0, -1, -1];
   constructor(w: number, h: number) { this.w = w; this.h = h; this.m = new Uint8Array(w * h); }
+  private touch(x0: number, y0: number, x1: number, y1: number): void {
+    x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(this.w - 1, Math.ceil(x1)); y1 = Math.min(this.h - 1, Math.ceil(y1));
+    if (x1 < x0 || y1 < y0) return;
+    const b = this.bb;
+    if (b[2] < b[0]) { this.bb = [x0, y0, x1, y1]; return; }
+    this.bb = [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)];
+  }
 
   at(x: number, y: number): boolean { return x >= 0 && y >= 0 && x < this.w && y < this.h && this.m[y * this.w + x] === 1; }
   put(x: number, y: number, v = true): void {
     x = Math.floor(x); y = Math.floor(y);
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
-    this.m[y * this.w + x] = v ? 1 : 0; this.bb = null;
+    this.m[y * this.w + x] = v ? 1 : 0;
+    if (v) this.touch(x, y, x, y);
   }
-  bounds(): [number, number, number, number] {
-    if (this.bb) return this.bb;
-    let x0 = this.w, y0 = this.h, x1 = -1, y1 = -1;
-    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.m[y * this.w + x]) {
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-    }
-    this.bb = x1 < 0 ? [0, 0, -1, -1] : [x0, y0, x1, y1];
-    return this.bb;
-  }
+  bounds(): [number, number, number, number] { return this.bb; }
   count(): number { let n = 0; for (const v of this.m) n += v; return n; }
 
   poly(pts: number[], v = true): this {
@@ -230,10 +231,11 @@ export class Mask {
       }
       xs.sort((a, b) => a - b);
       for (let k = 0; k + 1 < xs.length; k += 2) {
-        for (let x = Math.max(0, Math.ceil(xs[k] - 0.5)); x <= Math.min(this.w - 1, Math.floor(xs[k + 1] - 0.5)); x++) this.m[y * this.w + x] = v ? 1 : 0;
+        const xa = Math.max(0, Math.ceil(xs[k] - 0.5)), xb = Math.min(this.w - 1, Math.floor(xs[k + 1] - 0.5));
+        for (let x = xa; x <= xb; x++) this.m[y * this.w + x] = v ? 1 : 0;
+        if (v && xb >= xa) this.touch(xa, y, xb, y);
       }
     }
-    this.bb = null;
     return this;
   }
   ellipse(cx: number, cy: number, rx: number, ry: number, v = true): this {
@@ -243,13 +245,13 @@ export class Mask {
         if (a * a + b * b <= 1) this.m[y * this.w + x] = v ? 1 : 0;
       }
     }
-    this.bb = null;
+    if (v) this.touch(cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1);
     return this;
   }
   rect(x: number, y: number, w: number, h: number, v = true): this {
     for (let j = Math.max(0, Math.floor(y)); j < Math.min(this.h, Math.floor(y + h)); j++)
       for (let i = Math.max(0, Math.floor(x)); i < Math.min(this.w, Math.floor(x + w)); i++) this.m[j * this.w + i] = v ? 1 : 0;
-    this.bb = null;
+    if (v) this.touch(x, y, x + w, y + h);
     return this;
   }
   /** Thick polyline (round caps): radius may vary along the line [r0 → r1]. */
@@ -273,13 +275,22 @@ export class Mask {
   fn(x0: number, y0: number, x1: number, y1: number, f: (x: number, y: number) => boolean): this {
     for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(this.h - 1, Math.ceil(y1)); y++)
       for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(this.w - 1, Math.ceil(x1)); x++) if (f(x, y)) this.m[y * this.w + x] = 1;
-    this.bb = null;
+    this.touch(x0, y0, x1, y1);
     return this;
   }
-  or(o: Mask): this { for (let i = 0; i < this.m.length; i++) if (o.m[i]) this.m[i] = 1; this.bb = null; return this; }
-  and(o: Mask): this { for (let i = 0; i < this.m.length; i++) if (!o.m[i]) this.m[i] = 0; this.bb = null; return this; }
-  sub(o: Mask): this { for (let i = 0; i < this.m.length; i++) if (o.m[i]) this.m[i] = 0; this.bb = null; return this; }
-  clone(): Mask { const c = new Mask(this.w, this.h); c.m.set(this.m); return c; }
+  or(o: Mask): this {
+    const [x0, y0, x1, y1] = o.bb;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (o.m[y * this.w + x]) this.m[y * this.w + x] = 1;
+    this.touch(x0, y0, x1, y1);
+    return this;
+  }
+  and(o: Mask): this { for (let i = 0; i < this.m.length; i++) if (!o.m[i]) this.m[i] = 0; return this; }
+  sub(o: Mask): this {
+    const [x0, y0, x1, y1] = o.bb;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (o.m[y * this.w + x]) this.m[y * this.w + x] = 0;
+    return this;
+  }
+  clone(): Mask { const c = new Mask(this.w, this.h); c.m.set(this.m); c.bb = [...this.bb] as [number, number, number, number]; return c; }
   /** Grows the mask by r pixels (4-neighbourhood). */
   grow(r = 1): this {
     for (let k = 0; k < r; k++) {
@@ -290,7 +301,8 @@ export class Mask {
           (y > 0 && src[(y - 1) * this.w + x]) || (y < this.h - 1 && src[(y + 1) * this.w + x])) this.m[y * this.w + x] = 1;
       }
     }
-    this.bb = null;
+    const b = this.bb;
+    if (b[2] >= b[0]) this.touch(b[0] - r, b[1] - r, b[2] + r, b[3] + r);
     return this;
   }
 }
@@ -345,8 +357,24 @@ export function along(pts: Pt[], t: number): Pt {
   return pts[pts.length - 1];
 }
 
-/** Y of a polyline (monotonic in x) at a given x. */
+const yCache = new WeakMap<Pt[], Float64Array>();
+const Y_MIN = -128, Y_N = 1024;
+
+/** Y of a polyline (monotonic in x) at a given x (memoised per integer x). */
 export function yAt(pts: Pt[], x: number): number {
+  if (Number.isInteger(x) && x >= Y_MIN && x < Y_MIN + Y_N) {
+    let c = yCache.get(pts);
+    if (!c) { c = new Float64Array(Y_N).fill(NaN); yCache.set(pts, c); }
+    const v = c[x - Y_MIN];
+    if (v === v) return v;
+    const r = yAtRaw(pts, x);
+    c[x - Y_MIN] = r;
+    return r;
+  }
+  return yAtRaw(pts, x);
+}
+
+function yAtRaw(pts: Pt[], x: number): number {
   for (let i = 1; i < pts.length; i++) {
     const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
     if ((x >= ax && x <= bx) || (x >= bx && x <= ax)) return bx === ax ? ay : ay + ((x - ax) / (bx - ax)) * (by - ay);

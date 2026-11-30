@@ -27,24 +27,29 @@ export function paintShade(): Layer {
   return L;
 }
 
-export function paintLight(spots: LightSpot[], glows: Glow[]): Layer {
+/** night = lamps on (stronger), screens / boards / window light off. */
+export function paintLight(spots: LightSpot[], glows: Glow[], night = false): Layer {
   const L = new Layer(W, HGT);
   const warm = H('#FFB347'), yellow = H('#FFE27A'), cyan = H('#5FC8FF'), blue = H('#2A8BF0');
   // bulbs: bright halo + a warm pool far below on whatever surface
   for (const [bx, by] of BULBS) { L.light(bx, by + 7, 18, 18, yellow, 0.75); L.light(bx, by + 7, 38, 34, warm, 0.28); }
   // window light falling into the room (cool) and the boards / neon whale
-  L.light(250, 240, 150, 50, cyan, 0.18, 6);
-  L.light(446, 140, 62, 72, blue, 0.32);
-  L.light(554, 170, 64, 72, blue, 0.32);
-  L.light(508, 82, 40, 26, cyan, 0.6);
+  if (!night) {
+    L.light(250, 240, 150, 50, cyan, 0.18, 6);
+    L.light(446, 140, 62, 72, blue, 0.32);
+    L.light(554, 170, 64, 72, blue, 0.32);
+  }
+  L.light(508, 82, 40, 26, cyan, night ? 0.4 : 0.6);
   L.light(68, 130, 70, 40, H('#89B3F8'), 0.3);
   L.light(100, 190, 30, 50, warm, 0.22);
   // porthole + bays
   L.light(PORTHOLE.cx, PORTHOLE.cy, 70, 60, cyan, 0.35);
   for (const [lx, ly] of [[434, 580], [522, 558], [258, 626]] as const) L.light(lx, ly, 16, 16, yellow, 0.6);
   for (const s of spots) {
+    if (night && s.color === H('#5FC8FF')) continue; // monitors off at night
     const warmish = s.color === H('#FFB347');
-    L.light(s.x, s.y, s.r * (warmish ? 1.3 : 1), s.r * (warmish ? 1.2 : 0.9), s.color, s.k * (warmish ? 1.1 : 0.8));
+    const kk = night && warmish ? 1.35 : 1;
+    L.light(s.x, s.y, s.r * (warmish ? 1.3 : 1) * (night ? 1.15 : 1), s.r * (warmish ? 1.2 : 0.9) * (night ? 1.15 : 1), s.color, s.k * (warmish ? 1.1 : 0.8) * kk);
     if (warmish && s.k > 0.4) L.light(s.x, s.y + s.r * 1.3, s.r * 2.2, s.r * 0.8, warm, 0.24); // pool on the desk / floor
   }
   for (const g of glows) L.light(g.x, g.y, g.r, g.r, g.color, g.k * 0.7);

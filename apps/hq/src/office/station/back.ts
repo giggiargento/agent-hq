@@ -55,6 +55,25 @@ function wallBoard(L: Layer, x0: number, y0: number, w: number, h: number, shear
   return inner;
 }
 
+/** AGENT POD board on the right wall (station px). The live office repaints it with real names / state colours. */
+export const AGENT_POD_BOX = { x: 398, y: 76, w: 98, h: 132 };
+export function paintAgentPodBoard(L: Layer, entries: { name: string; color: string }[]): void {
+  const s1 = 0.24;
+  wallBoard(L, 400, 80, 92, 102, s1, H('#1F7BE8'));
+  const tx = (x: number, y: number, str: string, c: number, o: Parameters<Layer['text']>[4] = {}) => L.text(x, Math.round(80 + (x - 400) * s1) + y, str, c, { shear: s1, ...o });
+  tx(410, 10, 'AGENT POD', H('#BFF2FF'), { scale: 1, sy: 2, bold: true, shadow: H('#0921CA') });
+  const n = Math.min(8, entries.length);
+  const step = n > 7 ? 9 : 10;
+  for (let i = 0; i < n; i++) {
+    const y = 28 + i * step;
+    const dx = 410, dy = Math.round(80 + (dx - 400) * s1) + y;
+    const col = H(entries[i].color);
+    L.rect(dx, dy, 3, 3, col); L.set(dx, dy, mix(col, H('#FFFFFF'), 0.5));
+    tx(417, y - 1, entries[i].name.toUpperCase().slice(0, 16), H('#E3EFFF'));
+  }
+  if (entries.length > n) tx(417, 28 + n * step - 1, `+${entries.length - n} MORE`, H('#89B3F8'));
+}
+
 export function paintBack(): Layer {
   const L = new Layer(W, HGT);
   // base: dark interior everywhere
@@ -233,17 +252,7 @@ export function paintBack(): Layer {
 
   // ---------- AGENT POD + MISSION LOG boards and the neon whale (right wall) ----------
   {
-    const s1 = 0.24;
-    wallBoard(L, 400, 80, 92, 102, s1, H('#1F7BE8'));
-    const tx = (x: number, y: number, str: string, c: number, o: Parameters<Layer['text']>[4] = {}) => L.text(x, Math.round(80 + (x - 400) * s1) + y, str, c, { shear: s1, ...o });
-    tx(410, 10, 'AGENT POD', H('#BFF2FF'), { scale: 1, sy: 2, bold: true, shadow: H('#0921CA') });
-    const agents = ['ORCHESTRATOR', 'RESEARCH', 'STRATEGY', 'DESIGN SYSTEM', 'FRONTEND', 'PRODOPS', 'QA'];
-    agents.forEach((a, i) => {
-      const y = 28 + i * 10;
-      const dx = 410, dy = Math.round(80 + (dx - 400) * s1) + y;
-      L.rect(dx, dy, 3, 3, H('#5DBB63')); L.set(dx, dy, H('#B8F27A'));
-      tx(417, y - 1, a, H('#E3EFFF'));
-    });
+    paintAgentPodBoard(L, ['ORCHESTRATOR', 'RESEARCH', 'STRATEGY', 'DESIGN SYSTEM', 'FRONTEND', 'PRODOPS', 'QA'].map((name) => ({ name, color: '#5DBB63' })));
     const s2 = 0.27;
     wallBoard(L, 504, 110, 98, 104, s2, H('#1F7BE8'));
     const tx2 = (x: number, y: number, str: string, c: number, o: Parameters<Layer['text']>[4] = {}) => L.text(x, Math.round(110 + (x - 504) * s2) + y, str, c, { shear: s2, ...o });

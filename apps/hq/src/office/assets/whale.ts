@@ -518,8 +518,8 @@ export function whalePivot(S: number): [number, number] {
   return [S / 2, Math.round((GY * S) / 64)];
 }
 
-/** Builds every frame of the whale-base atlas at size S. */
-export function buildWhaleFrames(S: number): FrameSpec[] {
+/** Builds every frame of the whale-base atlas at size S; `shape` scales every pose (station proportions). */
+export function buildWhaleFrames(S: number, shape?: { sx: number; sy: number }): FrameSpec[] {
   const out: FrameSpec[] = [];
   const pivot = whalePivot(S);
   for (const anim of WHALE_ANIM_NAMES) {
@@ -527,6 +527,7 @@ export function buildWhaleFrames(S: number): FrameSpec[] {
     for (const dir of def.dirs) {
       def.poses.forEach((delta, i) => {
         const pose: Pose = { ...BASE, ...delta };
+        if (shape) { pose.sx *= shape.sx; pose.sy *= shape.sy; }
         const { pc, anchors } = drawWhaleFrame(S, dir, pose);
         out.push({ name: whaleFrame(anim, dir, i), pc, pivot, data: { anchors } });
       });

@@ -90,8 +90,13 @@ export class Whale {
   private tagSig = '';
   private forcedFin: string | null = null;
 
+  /** Frame scale relative to the 80px design frame (station atlas = 96px). */
+  private readonly k: number;
+  private fineDone = false;
+
   constructor(private readonly host: WhaleHost, agent: OfficeAgent, startCell: [number, number]) {
     const s = host.self;
+    this.k = (s.textures.getFrame('whale-base', 'whale-base/idle_se/00')?.width ?? 80) / 80;
     this.agent = agent;
     this.u = startCell[0] + 0.5; this.v = startCell[1] + 0.5;
     this.shadow = s.add.image(0, 0, 'world-ui', 'shadow').setAlpha(0.35);
@@ -125,7 +130,7 @@ export class Whale {
     host.ui.add([this.tag, this.bubbleImg, this.badge, this.pauseIcon, this.arrow]);
 
     this.body.setInteractive({
-      hitArea: new Phaser.Geom.Rectangle(14, 20, 52, 54), // 80x80 frame: body + tail
+      hitArea: new Phaser.Geom.Rectangle(14 * this.k, 20 * this.k, 52 * this.k, 54 * this.k), // 80x80 frame: body + tail (scaled)
       hitAreaCallback: Phaser.Geom.Rectangle.Contains,
       cursor: 'pointer',
     });
@@ -160,7 +165,7 @@ export class Whale {
   bubbleX0(): number { return this.feetX + 4 - 9.5; }
   bubbleY1(): number { return this.feetY - Math.round(this.lift) - this.headTop() - 2; }
   /** Height of the visible head top above the feet: spout when shown, otherwise the hat / dome. */
-  private headTop(): number { return this.spout.visible ? 68 : 60; }
+  private headTop(): number { return Math.round((this.spout.visible ? 68 : 60) * this.k * (this.k > 1 ? 0.92 : 1)); }
   bubbleW(): number { return this.bubbleImg.width; }
   bubbleH(): number { return this.bubbleImg.height; }
   hasBadge(): boolean { return this.badge.visible; }
@@ -256,6 +261,7 @@ export class Whale {
   private goTo(spot: Spot | null, cell: [number, number], anim: WhaleAnim, face: Facing): void {
     this.target = { spot, cell, anim, face };
     this.arrived = false;
+    this.fineDone = false;
     const sx = Math.floor(this.u), sy = Math.floor(this.v);
     const path = findPath(this.host.grid, Math.max(0, Math.min(this.host.grid.cols - 1, sx)), Math.max(0, Math.min(this.host.grid.rows - 1, sy)), cell[0], cell[1]);
     this.path = path ?? [];
@@ -263,13 +269,26 @@ export class Whale {
     this.stepT = 1;
     this.liftTarget = 0;
     if (!path) { // unreachable: teleport (never leave a whale stuck)
-      this.u = cell[0] + 0.5; this.v = cell[1] + 0.5;
+      this.u = cell[0] + (spot?.fu ?? 0.5); this.v = cell[1] + (spot?.fv ?? 0.5); this.fineDone = true;
     }
     if (this.path.length === 0) this.arrive();
     else this.playAnim('walk', this.facing);
   }
 
   private arrive(): void {
+    // spots with an exact position inside their cell: one last short step onto it
+    const sp = this.target?.spot;
+    if (!this.fineDone && sp && (sp.fu !== undefined || sp.fv !== undefined)) {
+      this.fineDone = true;
+      const tu = sp.gx + (sp.fu ?? 0.5), tv = sp.gy + (sp.fv ?? 0.5);
+      const d = Math.hypot(tu - this.u, tv - this.v);
+      if (d > 0.02 && !this.host.reducedMotion) {
+        this.stepFromU = this.u; this.stepFromV = this.v; this.stepToU = tu; this.stepToV = tv;
+        this.stepLen = d; this.stepT = 0; this.pathI = this.path.length;
+        return;
+      }
+      this.u = tu; this.v = tv;
+    }
     this.arrived = true;
     this.liftTarget = this.target?.spot?.lift ?? 0;
     this.playArrivalAnim();

@@ -37,7 +37,8 @@ export const WHALES: WhalePlacement[] = [
 
 export interface SceneOut { sprites: Sprite[]; lights: LightSpot[]; floorDecor: Layer; footprints: Pt[][] }
 
-export function buildScene(): SceneOut {
+export function buildScene(opts: { actors?: boolean } = {}): SceneOut {
+  const withActors = opts.actors ?? true;
   const sprites: Sprite[] = [];
   const lights: LightSpot[] = [];
   const floorDecor = new Layer(W, HGT);
@@ -335,7 +336,7 @@ export function buildScene(): SceneOut {
   }
 
   // ======================= WHALES + BUBBLES =======================
-  for (const wp of WHALES) {
+  for (const wp of withActors ? WHALES : []) {
     const ws = whaleSprite(wp.anim, wp.dir, wp.frame ?? 0, wp.avatar, !!wp.flip);
     const lift = wp.lift ?? 0;
     sprites.push({ name: `whale-${wp.id}`, pc: ws.pc, x: wp.x - ws.pivot[0], y: wp.y - lift - ws.pivot[1], depth: wp.y + (wp.depthBias ?? 0), kind: 'whale' });

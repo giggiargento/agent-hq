@@ -49,7 +49,9 @@ function png(w, h, rgba, k = 1) {
 }
 
 const t0 = Date.now();
-const r = mod.renderStationRGBA({ debug });
+const live = args.includes('--live-check');
+const r = live ? mod.liveCheckRGBA() : mod.renderStationRGBA({ debug });
+if (live) console.log('unreachable spots:', r.unreachable.join(', ') || 'none');
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, png(r.w, r.h, r.rgba, scale));
 if (layersDir) {

@@ -35,6 +35,8 @@ export interface Spot {
   desk?: string;           // desk id (monitor that reflects the agent's activity)
   ops?: boolean;           // reserved for the orchestrator
   expansion?: boolean;     // only enabled when regular slots are exhausted
+  /** optional exact position inside the cell (0..1 along gx / gy); default = cell centre */
+  fu?: number; fv?: number;
 }
 
 export interface Room { id: string; floor: FloorPatch[]; props: PropPlacement[]; spots: Spot[] }

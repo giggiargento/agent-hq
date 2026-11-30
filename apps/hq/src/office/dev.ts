@@ -103,3 +103,14 @@ btn('+ agent', () => {
   agents.push({ id: `extra-${n}`, name: `Helper ${n}`, state: 'idle', enabled: true, pendingApprovals: 0, avatar: { body: n % 2 ? 'teal' : 'lilac', head: 'beanie' }, color: '#9BDCF5' });
   office.setAgents(agents.map((x) => ({ ...x })));
 });
+
+// capture helpers (dev only): `&mode=rest|sandbox|stopped`, `&replay=1`, `&select=<id>`, `&zoom=2`
+{
+  const pm = params.get('mode') as OfficeMode | null;
+  replay = params.get('replay') === '1';
+  if (pm || replay) { mode = pm ?? 'working'; office.setMode(mode, { replay }); }
+  const ps = params.get('select');
+  if (ps) { selected = ps; office.setSelected(ps); }
+  const pz = Number(params.get('zoom'));
+  if (pz) office.setZoom(pz);
+}

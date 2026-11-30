@@ -6,6 +6,15 @@ import type { MountOffice, OfficeAgent, OfficeHandle, OfficeOptions } from './co
 import type { OfficeLayout } from './world/layout';
 import { OfficeScene, type OfficeBridge } from './scenes/OfficeScene';
 import { SpriteLabScene } from './scenes/SpriteLabScene';
+import { LiveStationScene } from './station/LiveStationScene';
+
+/** Legacy rectangular office, kept as a quick fallback: `?office=legacy` or localStorage office=legacy. */
+function wantsLegacy(): boolean {
+  try {
+    if (new URLSearchParams(location.search).get('office') === 'legacy') return true;
+    return localStorage.getItem('office') === 'legacy';
+  } catch { return false; }
+}
 
 export type * from './contract';
 
@@ -24,7 +33,8 @@ export function mountOfficeWith(container: HTMLElement, options: OfficeOptions, 
     layout, options, agents: [], mode: 'working', replay: false, selected: null,
     reducedMotion: !!options.reducedMotion, userZoom: null, labOpen: false, queue: [],
   };
-  const scene = new OfficeScene(bridge);
+  // the station is the default office; an explicit layout (dev slice) or the legacy flag uses the old scene
+  const scene: OfficeScene | LiveStationScene = layout || wantsLegacy() ? new OfficeScene(bridge) : new LiveStationScene(bridge);
   const lab = new SpriteLabScene();
   const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight);
 
@@ -111,5 +121,6 @@ export function mountOfficeWith(container: HTMLElement, options: OfficeOptions, 
   };
   // Non-enumerable debug hook (dev harness / devtools only).
   Object.defineProperty(handle, '__game', { value: game, enumerable: false });
+  if (import.meta.env.DEV) (window as unknown as { __office?: OfficeHandle }).__office = handle; // dev-only inspection hook
   return handle;
 }

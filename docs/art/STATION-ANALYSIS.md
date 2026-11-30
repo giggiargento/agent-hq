@@ -74,3 +74,26 @@ La grilla del motor no dicta el aspecto: se superpone al arte.
 3. **Tintes de modo**: sandbox, descanso/noche, detenido y replay. La vista de desarrollo ya prueba un rectángulo de tinte por encima de la iluminación con mezcla normal o multiplicar, y la capa de luz aditiva se atenúa o se mantiene según el modo. En la versión real, la noche debería apagar pantallas y encender más lámparas, lo que pide dos capas de luz conmutables. Replay sería un overlay adicional, igual que hoy.
 4. **Objetivos de clic**: zonas de entrada a partir de `INTERACT` (polígonos de tableros y estantes) que llamen a `onOpen`. Para las ballenas, el área de clic actual en la posición de pies + `lift`.
 5. **Animación**: la vista anima las ballenas con las tablas de animación existentes y la proporción de la estación. Para el juego hay que generar el atlas con `STATION_SHAPE` y tamaño 96, y revisar los anclajes de los accesorios a esa escala.
+
+## 5. Conexión con la oficina en vivo (hecha)
+
+- **Escena por defecto**: `station/LiveStationScene.ts` reemplaza a la oficina rectangular. `contract.ts` y la API de `mountOffice` no cambiaron.
+- **Fallback a la oficina anterior**: `?office=legacy` o `localStorage.office = 'legacy'`. La vista `office-dev.html?view=slice` también usa la escena anterior.
+- **Navegación** (`station/live.ts`):
+  - grilla 0-based de 22×22 celdas de 64×32; mundo = estación + `OFFSET`;
+  - A* sobre el piso pintado menos las huellas;
+  - puntos: 8 puestos (el del Orchestrator es `ops`; el de expansión está junto a D2), café con 3 taburetes, 4 de descanso (puffs y piso), biblioteca, buzón y reuniones;
+  - cada punto tiene una posición fina dentro de la celda (`fu`/`fv`), a la que la ballena llega con un último paso corto.
+  - Chequeo offline: `node apps/hq/scripts/render-station.mjs out.png --live-check` (lista los puntos inalcanzables).
+- **Ballenas**: atlas de 96 px con la proporción de la estación (`STATION_SHAPE`) y accesorios a 96 px. Las áreas de clic y la altura de globos y etiquetas escalan con el tamaño del frame.
+- **Profundidad**:
+  - Cada mueble se corta en franjas de 8 px. Cada franja ordena por su borde frontal (el píxel opaco más bajo de sus columnas), limitado por la clave del mueble. Sillas y taburetes ordenan 10 px más arriba, para que la ballena sentada se dibuje encima.
+  - Baranda, arrecife frontal y sombra van en bloques de 40 px que se vuelven translúcidos sobre una ballena cercana o la seleccionada.
+- **Modos**: los da el overlay de `Lighting`. Además, dos capas de luz horneadas: día (pantallas, tableros, ventanal) y noche (pantallas apagadas, lámparas más fuertes), con fundido en Rest. En Stopped la luz baja y las ballenas se congelan. Sandbox muestra visores y el cartel. Replay mantiene el marco y la etiqueta.
+- **Clics**: ballenas → selección; AGENT POD → `activity`; MISSION LOG → `tasks`; bibliotecas → `knowledge`; buzón → `inbox`; café → vapor.
+- **AGENT POD**: se repinta con los nombres reales y el color de estado de cada agente.
+- **Cámara**:
+  - El zoom de ajuste muestra toda la estación entre la barra superior y el dock (por ejemplo, 1,25 en 1600×960). Puede ser fraccional.
+  - La rueda pasa a zoom 2 y 3.
+  - Paneles de roca y coral (`surround.ts`) cubren los márgenes en ventanas anchas o altas.
+- **Capturas**: `station-live-*.png`.

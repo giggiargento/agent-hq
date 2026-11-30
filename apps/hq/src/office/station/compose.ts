@@ -17,22 +17,26 @@ import { paintLight, paintShade } from './light';
 export interface Station {
   w: number; h: number;
   ocean: Layer; back: Layer; windows: Layer; floor: Layer; floorDecor: Layer;
-  sprites: Sprite[]; footprints: Pt[][]; fore: Layer; reef: Layer; shade: Layer; light: Layer;
+  sprites: Sprite[]; footprints: Pt[][]; fore: Layer; reef: Layer; shade: Layer; light: Layer; lightNight: Layer;
 }
 
-let cached: Station | null = null;
+const cache = new Map<string, Station>();
 
-export function buildStation(): Station {
-  if (cached) return cached;
-  const scene = buildScene();
+/** actors = bake the reference whales + bubbles (approval render); the live office adds real whales instead. */
+export function buildStation(opts: { actors?: boolean } = {}): Station {
+  const key = opts.actors === false ? 'live' : 'art';
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const scene = buildScene({ actors: opts.actors !== false });
   const reef = paintReef();
   const sprites = scene.sprites.slice().sort((a, b) => (a.kind === 'ui' ? 1 : 0) - (b.kind === 'ui' ? 1 : 0) || a.depth - b.depth);
-  cached = {
+  const st: Station = {
     w: W, h: HGT,
     ocean: paintOcean(), back: paintBack(), windows: paintWindows(), floor: paintFloor(), floorDecor: scene.floorDecor,
-    sprites, footprints: scene.footprints, fore: paintFore(), reef: reef.layer, shade: paintShade(), light: paintLight(scene.lights, reef.glows),
+    sprites, footprints: scene.footprints, fore: paintFore(), reef: reef.layer, shade: paintShade(), light: paintLight(scene.lights, reef.glows), lightNight: paintLight(scene.lights, reef.glows, true),
   };
-  return cached;
+  cache.set(key, st);
+  return st;
 }
 
 /** Flattens all layers into one opaque image (used by the offline render and as a reference). */

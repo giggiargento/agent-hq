@@ -10,7 +10,7 @@ export const NAV_MIN = -7;
 export const NAV_N = 22;
 import { floorMask } from './floor';
 import { WHALES } from './scene';
-import { buildStation } from './compose';
+import { buildStation, type Station } from './compose';
 
 export interface NavPoint { id: string; kind: string; cell: Pt; screen: Pt; open?: 'inbox' | 'knowledge' | 'activity' | 'tasks' | 'usage' }
 
@@ -36,8 +36,7 @@ export const INTERACT: NavPoint[] = [
 /** walk[gy - NAV_MIN][gx - NAV_MIN] = walkable */
 export interface NavMap { walk: boolean[][]; points: NavPoint[] }
 
-export function buildNav(): NavMap {
-  const s = buildStation();
+export function buildNav(s: Station = buildStation()): NavMap {
   const floor = floorMask();
   const blockers = [...s.footprints, ...EXTRA_BLOCKERS];
   const walk: boolean[][] = [];
@@ -55,9 +54,8 @@ export function buildNav(): NavMap {
 }
 
 /** Debug overlay: walkable cells (green), blocked floor cells (red), footprints, spots (blue), lights grid origin. */
-export function drawNavDebug(L: Layer): void {
-  const s = buildStation();
-  const { walk, points } = buildNav();
+export function drawNavDebug(L: Layer, s: Station = buildStation()): void {
+  const { walk, points } = buildNav(s);
   const floor = floorMask();
   for (let gy = 0; gy < NAV_N; gy++) for (let gx = 0; gx < NAV_N; gx++) {
     const X = gx + NAV_MIN, Y = gy + NAV_MIN;
