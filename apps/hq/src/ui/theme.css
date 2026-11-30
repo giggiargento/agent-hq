@@ -161,7 +161,11 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .meter.hot { --c: var(--coral); } .meter.warm { --c: var(--amber); }
 
 /* ---------- Windows ---------- */
-.window { display: flex; flex-direction: column; min-height: 0; animation: pop var(--t-med) steps(4); }
+.window { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; max-width: 100%; animation: pop var(--t-med) steps(4); }
+/* Content never pushes the window wider than its slot: long text wraps, rows wrap, inputs can shrink. */
+.window > .body { overflow-x: hidden; overflow-wrap: anywhere; }
+.window > .body .row { flex-wrap: wrap; min-width: 0; }
+.window > .body .input, .window > .body .select, .window > .body textarea { min-width: 0; max-width: 100%; }
 .window > .titlebar {
   display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; flex-shrink: 0; position: relative;
   background: linear-gradient(180deg, #0921CA 0%, #0A1B9A 100%);
