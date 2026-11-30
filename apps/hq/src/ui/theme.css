@@ -243,3 +243,41 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 /* ---------- HUD helpers ---------- */
 .dock-btn { flex-direction: column; gap: 3px; padding: 6px 10px 5px; min-width: 72px; font-size: 13px; }
 .dock-btn span:last-child { letter-spacing: .3px; }
+
+/* ---------- Home: strip + board (calm, dense work tool) ---------- */
+.home { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--abyss); font-size: 14px; }
+.home-top { display: flex; align-items: center; gap: 10px; padding: 4px 12px; background: var(--deep); border-bottom: 2px solid var(--outline); flex: none; }
+.home-top .h2 { font-size: 17px; }
+.home kbd { font-family: var(--font-pixel); background: var(--slate); padding: 0 5px; margin-left: 4px; box-shadow: 0 0 0 1px var(--outline); }
+.strip-wrap { position: relative; flex: none; border-bottom: 2px solid var(--outline); }
+.strip-grip { position: absolute; left: 0; right: 0; bottom: -4px; height: 8px; cursor: ns-resize; z-index: 20; touch-action: none; }
+.strip-grip:hover { background: rgba(255, 226, 122, .5); }
+.home-main { flex: 1; display: flex; min-height: 0; }
+.side { width: 156px; flex: none; padding: 10px 8px; background: var(--deep); border-right: 2px solid var(--outline); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.side-item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent; color: var(--haze); padding: 5px 8px; font: 600 14px var(--font); cursor: pointer; text-decoration: none; }
+.side-item:hover { background: var(--panel-2); color: var(--pearl); }
+.side-item[aria-pressed='true'] { background: var(--panel-2-hi); color: var(--cream); box-shadow: inset 3px 0 0 var(--lamp); }
+.dot { width: 9px; height: 9px; flex: none; box-shadow: 0 0 0 2px var(--outline); }
+.board { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 8px 12px 0; }
+.board-body { flex: 1; overflow: auto; padding: 10px 2px 12px; min-height: 0; }
+.board .chip .x { background: none; border: 0; color: inherit; cursor: pointer; font-weight: 800; }
+.grp { margin-bottom: 14px; }
+.grp-h { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; }
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl td { padding: 4px 8px; border-bottom: 1px solid rgba(155, 190, 255, .12); vertical-align: middle; }
+.tbl tr:hover td { background: rgba(47, 99, 230, .12); }
+.tbl .key { color: var(--wm-primary-light); white-space: nowrap; }
+.tbl .ttl { width: 100%; }
+.lnk { color: var(--foam); white-space: nowrap; text-decoration: none; font-weight: 700; }
+.lnk:hover { text-decoration: underline; }
+.kanban { display: grid; grid-template-columns: repeat(6, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; align-items: start; }
+.kanban .col { background: rgba(4, 14, 69, .55); padding: 6px; min-height: 80px; }
+.kanban .ini { margin: 6px 0 0; padding: 6px 8px; }
+.embed .window { animation: none; box-shadow: none; border: 0; background: transparent; }
+.embed .window > .titlebar { display: none; }
+.embed .window > .body { padding: 4px; }
+.banners { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px; flex: none; }
+.statusbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 12px; background: var(--deep); border-top: 2px solid var(--outline); }
+.menu { position: absolute; bottom: 100%; right: 0; margin-bottom: 10px; padding: 6px; width: 260px; z-index: 40; }
+.overlay { position: fixed; inset: 0; background: rgba(0, 10, 46, .6); z-index: 50; display: flex; justify-content: center; padding: 40px 16px; }
+.overlay-win { width: min(820px, 100%); display: flex; min-height: 0; }

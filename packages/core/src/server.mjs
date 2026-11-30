@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { Knowledge } from './knowledge.mjs';
 import { resolveMode, setManualMode, clearManualMode, normalizeSchedule } from './modes.mjs';
 import { seedSandbox } from './seed.mjs';
+import { listTickets } from './tickets.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const LEGACY = resolve(here, '../../dashboard/index.html');
@@ -170,6 +171,10 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const { core } = pick(url);
         const k = knowledgeOf(core);
         return json(res, 200, { types: Object.keys(k.types), items: k.query({ type: url.searchParams.get('type') || undefined, text: url.searchParams.get('q') || undefined, limit: 500 }) });
+      }
+      if (req.method === 'GET' && p === '/api/tickets') {
+        const { core } = pick(url);
+        return json(res, 200, listTickets(knowledgeOf(core), { cycle: url.searchParams.get('cycle') || undefined, assignee: url.searchParams.get('assignee') || undefined }));
       }
       if (req.method === 'GET' && p === '/api/entity') {
         const { core } = pick(url);

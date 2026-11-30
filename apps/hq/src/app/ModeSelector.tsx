@@ -9,7 +9,7 @@ const MODES: { id: Mode; label: string; icon: IconName; tip: string }[] = [
   { id: 'rest', label: 'Rest', icon: 'moon', tip: 'Todo en pausa; consulta sin ejecuciones' },
 ];
 
-export function ModeSelector({ mode, act }: { mode: ModeInfo; act: (fn: () => Promise<any>, ok?: string) => void }) {
+export function ModeSelector({ mode, act, up }: { up?: boolean; mode: ModeInfo; act: (fn: () => Promise<any>, ok?: string) => void }) {
   const [pending, setPending] = useState<Mode | null>(null);
   const [until, setUntil] = useState('18:30');
   const source = mode.source === 'manual' ? (mode.until ? `manual hasta ${hhmm(mode.until)}` : 'manual') : 'por horario';
@@ -40,7 +40,7 @@ export function ModeSelector({ mode, act }: { mode: ModeInfo; act: (fn: () => Pr
         {source}{mode.next ? ` · próximo: ${mode.next.mode} ${hhmm(mode.next.at)}` : ''}{mode.blockedReason && mode.requested === 'working' ? ' · horario laboral bloqueado' : ''}
       </div>
       {pending && (
-        <div className="px-frame thick" style={{ position: 'absolute', top: '100%', left: 0, marginTop: 10, padding: 10, width: 300, zIndex: 30 }}>
+        <div className="px-frame thick" style={{ position: 'absolute', ...(up ? { bottom: '100%', marginBottom: 10 } : { top: '100%', marginTop: 10 }), left: 0, padding: 10, width: 300, zIndex: 30 }}>
           <div className="h3" style={{ marginBottom: 6 }}>Cambiar a {pending}</div>
           <div className="col" style={{ gap: 2 }}>
             <button className="btn sm" onClick={() => choose(pending, 'until_next_change')}><Icon name="clock" size={14} />Hasta el próximo cambio de horario</button>

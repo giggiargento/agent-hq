@@ -7,6 +7,7 @@ import { ModeSelector } from './ModeSelector';
 import { AgentPanel } from '../features/AgentPanel';
 import { InboxWindow, TasksWindow, AgentsWindow, InitiativesWindow, KnowledgeWindow, UsageWindow, ActivityWindow } from '../features/windows';
 import { SettingsWindow } from '../features/Settings';
+import { Home } from './Home';
 
 export type Section = 'inbox' | 'tasks' | 'agents' | 'initiatives' | 'knowledge' | 'usage' | 'activity' | 'settings';
 const DOCK: { id: Section; label: string; icon: IconName }[] = [
@@ -15,6 +16,7 @@ const DOCK: { id: Section; label: string; icon: IconName }[] = [
   { id: 'usage', label: 'Consumo', icon: 'bars' }, { id: 'activity', label: 'Actividad', icon: 'pulse' }, { id: 'settings', label: 'Ajustes', icon: 'gear' },
 ];
 
+const OLD_UI = ['station', 'legacy'].includes(new URLSearchParams(location.search).get('office') || '');
 export default function App() { return <ToastProvider><Shell /></ToastProvider>; }
 
 function Shell() {
@@ -67,6 +69,23 @@ function Shell() {
       case 'settings': return <SettingsWindow {...props} onSpriteLab={(on) => office.current?.spriteLab(on)} />;
     }
   })();
+
+  const dialogs = (<>
+      {confirm === 'stop' && (
+        <Confirm title="¿Detener ya?" tone="danger" confirmLabel="Detener todo" onCancel={() => setConfirm(null)}
+          onConfirm={() => { setConfirm(null); act(() => post('/api/stop-now'), 'Equipo detenido. Las tareas cortadas se re-encolan al reanudar.'); }}>
+          <p>Corta las ejecuciones en curso y bloquea todas las herramientas. Las tareas interrumpidas quedan registradas y vuelven a la cola al reanudar. No se pierde nada.</p>
+        </Confirm>
+      )}
+      {confirm === 'quit' && (
+        <Confirm title="¿Cerrar Agent HQ?" confirmLabel="Cerrar" onCancel={() => setConfirm(null)}
+          onConfirm={() => { setConfirm(null); post('/api/shutdown').finally(() => setClosed(true)); }}>
+          <p>Se apaga el motor local. Si hay ejecuciones en curso se interrumpen de forma segura y se re-encolan al volver a abrir.</p>
+        </Confirm>
+      )}
+  </>);
+  // Default home = strip + board. The isometric station stays reachable with ?office=station (or ?office=legacy).
+  if (!OLD_UI) return (<><Home snap={snap} error={error} events={events} presentation={presentation} act={act} forced={forced} setForced={setForced} onStop={() => setConfirm('stop')} onQuit={() => setConfirm('quit')} />{dialogs}</>);
 
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
@@ -129,18 +148,7 @@ function Shell() {
         ))}
       </nav>
 
-      {confirm === 'stop' && (
-        <Confirm title="¿Detener ya?" tone="danger" confirmLabel="Detener todo" onCancel={() => setConfirm(null)}
-          onConfirm={() => { setConfirm(null); act(() => post('/api/stop-now'), 'Equipo detenido. Las tareas cortadas se re-encolan al reanudar.'); }}>
-          <p>Corta las ejecuciones en curso y bloquea todas las herramientas. Las tareas interrumpidas quedan registradas y vuelven a la cola al reanudar. No se pierde nada.</p>
-        </Confirm>
-      )}
-      {confirm === 'quit' && (
-        <Confirm title="¿Cerrar Agent HQ?" confirmLabel="Cerrar" onCancel={() => setConfirm(null)}
-          onConfirm={() => { setConfirm(null); post('/api/shutdown').finally(() => setClosed(true)); }}>
-          <p>Se apaga el motor local. Si hay ejecuciones en curso se interrumpen de forma segura y se re-encolan al volver a abrir.</p>
-        </Confirm>
-      )}
+      {dialogs}
     </div>
   );
 }

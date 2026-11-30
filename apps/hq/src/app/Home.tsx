@@ -1,0 +1,208 @@
+// Default home: office strip (top) + work board (below). The board shows REAL Linear tickets and, separately, agent initiatives.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { get, post, type Snapshot, type EngineEvent } from '../api/client';
+import { Icon } from '../ui/icons';
+import { Empty, usd } from '../ui/kit';
+import { OfficeStrip } from '../strip/OfficeStrip';
+import { ModeSelector } from './ModeSelector';
+import { AgentPanel } from '../features/AgentPanel';
+import { InboxWindow, AgentsWindow, KnowledgeWindow, UsageWindow, ActivityWindow } from '../features/windows';
+import { SettingsWindow } from '../features/Settings';
+
+type Act = (fn: () => Promise<any>, ok?: string) => void;
+type Tab = 'tickets' | 'initiatives' | 'inbox';
+type Cycle = 'current' | 'next' | 'backlog' | 'all';
+type Menu = 'activity' | 'agents' | 'usage' | 'knowledge' | 'settings';
+interface Ticket { key: string; title: string; state?: string; assignee?: string; priority?: number; cycle?: { number: number; name: string; startsAt: string; endsAt: string }; url?: string; team?: string; initiative?: string; bucket: 'current' | 'next' | 'previous' | 'backlog' }
+interface Initiative { id: string; title: string; status: string; owner?: string; linearIssues?: string }
+
+const STAGES = ['idea', 'proposed', 'discovery', 'design', 'delivery', 'done'] as const;
+const BUCKET_LABEL = { current: 'Ciclo actual', next: 'Próximo ciclo', previous: 'Ciclo anterior', backlog: 'Backlog' } as const;
+const PRIO = ['—', 'Urgente', 'Alta', 'Media', 'Baja'];
+const STATE_DOT: Record<string, string> = { idle: 'var(--haze)', working: 'var(--aqua)', thinking: 'var(--orchid)', collaborating: 'var(--lamp)', waiting: 'var(--amber)', needs_approval: 'var(--coral)', completed: 'var(--teal)', error: 'var(--ember)' };
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : '');
+const linkedIds = (i: Initiative) => (i.linearIssues || '').split(',').map((x) => x.trim()).filter(Boolean);
+
+export function Home({ snap, error, events, presentation, act, forced, setForced, onStop, onQuit }: {
+  snap: Snapshot | null; error: string | null; events: EngineEvent[]; presentation: any; act: Act;
+  forced: 'real' | 'sandbox' | null; setForced: (v: 'real' | 'sandbox' | null) => void; onStop: () => void; onQuit: () => void;
+}) {
+  const [tab, setTab] = useState<Tab>('tickets');
+  const [cycle, setCycle] = useState<Cycle>('current');
+  const [agent, setAgent] = useState<string | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [panelAgent, setPanelAgent] = useState<string | null>(null);
+  const [stripOpen, setStripOpen] = useState(() => { try { return localStorage.getItem('hq.strip') !== '0'; } catch { return true; } });
+  const [stripH, setStripH] = useState(() => { try { return Math.min(420, Math.max(160, Number(localStorage.getItem('hq.stripH')) || 220)); } catch { return 220; } });
+  const [tickets, setTickets] = useState<Ticket[] | null>(null);
+  const [inits, setInits] = useState<Initiative[] | null>(null);
+  const inst = snap?.instance;
+
+  useEffect(() => { try { localStorage.setItem('hq.strip', stripOpen ? '1' : '0'); localStorage.setItem('hq.stripH', String(stripH)); } catch { /* ignore */ } }, [stripOpen, stripH]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'i') setStripOpen((v) => !v);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const load = useCallback(() => {
+    if (!inst) return;
+    get('/api/tickets', inst).then((r) => setTickets(r.items || [])).catch(() => setTickets([]));
+    get('/api/entities?type=initiative', inst).then((r) => setInits(r.items || [])).catch(() => setInits([]));
+  }, [inst]);
+  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { if (events[0]?.type === 'entity.recorded') load(); }, [events, load]);
+
+  const names = useMemo(() => Object.fromEntries((snap?.agents || []).map((a) => [a.id, presentation?.agents?.[a.id]?.displayName || a.name])), [snap?.agents, presentation]);
+  const open = snap?.decisions.filter((d) => d.status === 'open').length ?? 0;
+  const stopped = !!snap?.workspace.stopped;
+  const mode = snap?.mode;
+
+  // drag-resize of the strip
+  const drag = useRef<{ y: number; h: number } | null>(null);
+  const onDown = (e: React.PointerEvent) => { drag.current = { y: e.clientY, h: stripH }; (e.target as HTMLElement).setPointerCapture(e.pointerId); };
+  const onMove = (e: React.PointerEvent) => { if (drag.current) setStripH(Math.min(420, Math.max(160, drag.current.h + e.clientY - drag.current.y))); };
+
+  const shownTickets = (tickets || []).filter((t) => (!agent || t.assignee === agent) && (cycle === 'all' || t.bucket === cycle));
+  const shownInits = (inits || []).filter((i) => !agent || i.owner === agent);
+  const groups = (['current', 'next', 'previous', 'backlog'] as const).map((b) => ({ b, list: shownTickets.filter((t) => t.bucket === b) })).filter((g) => g.list.length);
+  const ticketsOf = (i: Initiative) => Array.from(new Set([...linkedIds(i), ...(tickets || []).filter((t) => t.initiative === i.id).map((t) => t.key)]));
+
+  const close = () => setMenu(null);
+  const menuWin = menu && snap && (() => {
+    const p = { snap, onClose: close, act, openAgent: (id: string) => { setPanelAgent(id); setMenu(null); } };
+    switch (menu) {
+      case 'activity': return <ActivityWindow {...p} events={events} />;
+      case 'agents': return <AgentsWindow {...p} />;
+      case 'usage': return <UsageWindow {...p} />;
+      case 'knowledge': return <KnowledgeWindow {...p} />;
+      case 'settings': return <SettingsWindow {...p} onSpriteLab={() => {}} />;
+    }
+  })();
+
+  return (
+    <div className="home">
+      <header className="home-top">
+        <Icon name="whale" size={22} color="var(--aqua)" accent="var(--pearl)" />
+        <span className="h2">Whalemate Agent HQ</span>
+        <span className="small mute">{snap?.workspace.name || 'conectando…'}</span>
+        <span style={{ flex: 1 }} />
+        <button className="btn ghost sm" onClick={() => setStripOpen((v) => !v)} data-tip="Mostrar/ocultar la oficina (tecla i)" aria-pressed={stripOpen}>{stripOpen ? 'Ocultar oficina' : 'Mostrar oficina'} <kbd>i</kbd></button>
+      </header>
+
+      {stripOpen && (
+        <div className="strip-wrap" style={{ height: stripH }}>
+          <OfficeStrip snap={snap} names={names} height={stripH} selected={agent} onSelect={setAgent} />
+          <div className="strip-grip" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} role="separator" aria-label="Alto de la oficina" title="Arrastrá para cambiar el alto" />
+        </div>
+      )}
+
+      <div className="home-main">
+        <aside className="side" aria-label="Filtros">
+          <div className="label">Ciclo</div>
+          {([['current', 'Actual'], ['next', 'Próximo'], ['backlog', 'Backlog'], ['all', 'Todos']] as const).map(([id, l]) => (
+            <button key={id} className="side-item" aria-pressed={cycle === id} onClick={() => { setCycle(id); setTab('tickets'); }}>{l}</button>
+          ))}
+          <div className="label" style={{ marginTop: 12 }}>Agente</div>
+          <button className="side-item" aria-pressed={!agent} onClick={() => setAgent(null)}>Todos</button>
+          {snap?.agents.map((a) => (
+            <button key={a.id} className="side-item" aria-pressed={agent === a.id} onClick={() => setAgent(agent === a.id ? null : a.id)}>
+              <i className="dot" style={{ background: STATE_DOT[a.state] || 'var(--haze)' }} />{names[a.id]}
+            </button>
+          ))}
+          {agent && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setPanelAgent(agent)}>Ver panel del agente</button>}
+        </aside>
+
+        <main className="board">
+          <div className="tabs" role="tablist">
+            {([['tickets', 'Tickets'], ['initiatives', 'Iniciativas'], ['inbox', 'Bandeja']] as const).map(([id, l]) => (
+              <button key={id} role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>{l}{id === 'inbox' && open > 0 && <span className="badge" style={{ marginLeft: 6 }}>{open}</span>}</button>
+            ))}
+            {agent && <span className="chip" style={{ alignSelf: 'center', marginLeft: 8 }}>Agente: {names[agent]} <button className="x" onClick={() => setAgent(null)} aria-label="Quitar filtro">×</button></span>}
+          </div>
+          <div className="board-body">
+            {tab === 'tickets' && (tickets === null ? <Empty>Cargando…</Empty> : groups.length === 0 ? <Empty icon="tasks">Sin tickets para este filtro.</Empty> : groups.map(({ b, list }) => {
+              const c = list.find((t) => t.cycle)?.cycle;
+              return (
+                <section key={b} className="grp">
+                  <h3 className="grp-h"><span className="h3">{BUCKET_LABEL[b]}</span>{c && <span className="small mute">{c.name} · {day(c.startsAt)} – {day(c.endsAt)}</span>}<span className="chip">{list.length}</span></h3>
+                  <table className="tbl"><tbody>{list.map((t) => (
+                    <tr key={t.key}>
+                      <td className="mono key">{t.key}</td>
+                      <td className="ttl">{t.title}</td>
+                      <td><span className="chip">{t.state || '—'}</span></td>
+                      <td className="small dim">{t.assignee ? names[t.assignee] || t.assignee : <span className="mute">sin asignar</span>}</td>
+                      <td className="small dim">{PRIO[t.priority ?? 0]}</td>
+                      <td>{t.url && <a href={t.url} target="_blank" rel="noreferrer" className="lnk" title="Abrir en Linear">Linear ↗</a>}</td>
+                    </tr>))}</tbody></table>
+                </section>
+              );
+            }))}
+            {tab === 'tickets' && <div className="small mute" style={{ marginTop: 8 }}>Tickets de Linear (solo lectura). Las iniciativas de los agentes están en la pestaña “Iniciativas”.</div>}
+
+            {tab === 'initiatives' && (inits === null ? <Empty>Cargando…</Empty> : (
+              <>
+                <div className="small mute" style={{ marginBottom: 8 }}>Propuestas de los agentes. No son tickets de Linear; pueden vincularse a uno o varios.</div>
+                <div className="kanban">{STAGES.map((st) => {
+                  const list = shownInits.filter((i) => i.status === st);
+                  return (
+                    <div key={st} className="col"><div className="label">{st} · {list.length}</div>
+                      {list.map((i) => (
+                        <div key={i.id} className="card ini">
+                          <div className="small" style={{ fontWeight: 700 }}>{i.title}</div>
+                          <div className="small dim">{i.owner ? names[i.owner] || i.owner : 'sin dueño'}</div>
+                          <div className="row" style={{ gap: 4, marginTop: 4, flexWrap: 'wrap', display: 'flex' }}>{ticketsOf(i).map((k) => <span key={k} className="chip mono">{k}</span>)}</div>
+                        </div>))}
+                    </div>
+                  );
+                })}</div>
+              </>
+            ))}
+
+            {tab === 'inbox' && snap && <div className="embed"><InboxWindow snap={snap} onClose={() => setTab('tickets')} act={act} openAgent={setPanelAgent} /></div>}
+          </div>
+        </main>
+      </div>
+
+      {(error || stopped || snap?.workspace.paused || mode?.mode === 'sandbox' || mode?.mode === 'rest') && (
+        <div className="banners">
+          {error && <span className="banner stopped"><Icon name="alert" size={14} />{error}</span>}
+          {stopped && <span className="banner stopped"><Icon name="power" size={14} />Freno de emergencia activo</span>}
+          {snap?.workspace.paused && <span className="banner locked"><Icon name="coin" size={14} />Pausado: {snap.workspace.pausedReason}<button className="btn sm ghost" onClick={() => act(() => post('/api/resume'), 'Pausa removida')}>Quitar pausa</button></span>}
+          {mode?.mode === 'sandbox' && <span className="banner sandbox"><Icon name="flask" size={14} />{snap?.instance === 'real' ? 'Sandbox · datos reales en solo lectura' : 'Sandbox · datos de prueba [PRUEBA]'}<button className="btn sm ghost" onClick={() => setForced(forced === 'real' ? null : 'real')}>{forced === 'real' ? 'Volver al sandbox' : 'Ver datos reales'}</button></span>}
+          {mode?.mode === 'rest' && <span className="banner rest"><Icon name="moon" size={14} />Rest Mode: el equipo descansa</span>}
+        </div>
+      )}
+
+      <footer className="statusbar">
+        {mode && <ModeSelector mode={mode} act={act} up />}
+        <span style={{ flex: 1 }} />
+        {snap && <button className="btn ghost sm" onClick={() => setMenu('usage')} data-tip="Consumo de hoy (estimado de cuota)"><Icon name="coin" size={16} color="var(--lamp)" accent="var(--amber)" />{snap.usage.today.runs}/{snap.budget.runs ?? '∞'} · {usd(snap.usage.today.costUsd)}</button>}
+        <span style={{ position: 'relative' }}>
+          <button className="btn ghost sm" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen}>Más ▴</button>
+          {menuOpen && (
+            <div className="px-frame thick menu" onClick={() => setMenuOpen(false)}>
+              {([['activity', 'Actividad (corridas de agentes)'], ['agents', 'Equipo'], ['usage', 'Consumo'], ['knowledge', 'Conocimiento'], ['settings', 'Ajustes']] as const).map(([id, l]) => <button key={id} className="side-item" onClick={() => setMenu(id)}>{l}</button>)}
+              <a className="side-item" href="?office=station">Oficina isométrica</a>
+            </div>
+          )}
+        </span>
+        {stopped
+          ? <button className="btn ok sm" onClick={() => act(() => post('/api/stop', { on: false }), 'Equipo reanudado')}><Icon name="play" size={14} />Reanudar</button>
+          : <button className="btn danger sm" onClick={onStop} data-tip="Detener ya todas las ejecuciones"><Icon name="power" size={14} />Detener</button>}
+        <button className="btn ghost icon sm" onClick={onQuit} data-tip="Cerrar Agent HQ" aria-label="Cerrar Agent HQ"><Icon name="close" size={14} /></button>
+      </footer>
+
+      {(menuWin || panelAgent) && snap && (
+        <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) { setMenu(null); setPanelAgent(null); } }}>
+          <div className="overlay-win">{panelAgent ? <AgentPanel key={panelAgent} agentId={panelAgent} snap={snap} act={act} onClose={() => setPanelAgent(null)} /> : menuWin}</div>
+        </div>
+      )}
+    </div>
+  );
+}
