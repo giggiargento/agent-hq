@@ -87,6 +87,23 @@ Para no redibujar cada accesorio en cada frame, cada frame de la ballenita marca
 | `fin` | `#0000FF` | Objetos en la aleta: taza, portapapeles, laptop |
 | `back` | `#FFFF00` | Mochila o tanque (dibujado detrás del cuerpo) |
 
+## 4b. Escala, apoyos y diseño de nivel (pase 6)
+
+**Escala de referencia** (desde la ballenita, celda 80×80, ~48 px de alto): tile 64×32; escritorio 2×1 tiles con tapa a **19,5 px** (a la altura de la panza de la ballenita sentada, que se eleva 5 px en la silla); silla 1 tile, respaldo 25–27 px; monitor 18 px sobre la tapa; biblioteca 1×2 tiles y 74 px (≈1,5 ballenitas); maceta 12 px; farol de piso 21 px; pared 144 px (≈3 ballenitas).
+
+**Reglas de anclaje y apoyo**
+- Todo objeto se apoya en una superficie física: piso (z = 0), tapa de escritorio (objetos `deco-*` dibujados a 19,5 px dentro de su frame) o el piso con `z: -19` para esos mismos objetos en el suelo (pilas de libros, velas). Nada flota en el alféizar: las plantas bajo las ventanas son **jardineras** de piso.
+- Pivot de objeto = vértice inferior de su huella; pivot de personaje = pies. Las sombras de contacto se anclan en el centro de la huella (`addContactShadow`), también en sillas, puffs, taburetes y faroles.
+- Los props de varias celdas se cortan en franjas con la profundidad de su fila más adelantada; los objetos sobre el escritorio llevan `depthBias` ≥ 17 para quedar sobre todas las franjas.
+- Cada brillo tiene una fuente visible: faroles de piso (pozo cálido + brillo), lámparas de escritorio y velas, pantallas, carteles y bombillas que cuelgan del techo (fuera de cuadro). Las celdas de los faroles no son caminables; la decoración nunca invade pasillos.
+- **Vista de depuración** (solo dev, apagada por defecto): `office-dev.html?debug=1`, botón *debug view* o tecla **G**. Muestra pivots (rojo), huellas (verde), altura de apoyo de objetos elevados (amarillo), celdas bloqueadas (tinte rojo), puntos de interacción y orientación (azul), fuentes de luz (naranja) y, por ballenita, pivot de pies, anclajes por frame y área de clic (cian).
+
+**Zonas** (asimétricas pero balanceadas, circulación A* libre): café + barista (arriba izquierda); centro de operaciones (escritorio del Orchestrator bajo los tableros AGENT POD / MISSION LOG y la ballena de neón); grupos de escritorios con pasillos entre ellos (par izquierdo, par derecho, par inferior y par de expansión); biblioteca (borde derecho); lounge con puffs (abajo izquierda); reuniones (abajo derecha); buzón de aprobaciones cerca de la entrada. Arquitectura: paredes de piedra con **pilares** entre los ventanales panorámicos, vigas de techo, pared frontal con ojo de buey apoyada en **cimientos de roca sobre el fondo marino**.
+
+**Arrecife** (`assets/corals.ts`, `assets/reef.ts`): familias ramificado, cerebro, abanico, anémona, lóbulos, kelp y tubos. Cada grupo (`reefGroup`) se genera con su propia semilla (silueta, tamaño, orientación y color distintos, sin repeticiones regulares) sobre roca. Capas: **fondo** (océano y siluetas por las ventanas), **medio** (fondo marino con cimientos y grupos de arrecife alrededor de la oficina, rayos de luz desde la superficie, partículas), **frente** (masas de arrecife únicas fijas a los bordes de la pantalla). Adentro los corales solo viven en macetas, jardineras y acuarios.
+
+**Técnica**: además de primitivas, máscaras rasterizadas por pieza con sombreado por píxel (3–4 tonos, luz arriba-izquierda, contorno profundo), semillas deterministas, sprites de **matriz de píxeles diseñada a mano** (farol de piso) y lienzos grandes pre-rasterizados (fondo marino) registrados como texturas. **Corte vertical** de validación: `office-dev.html?view=slice` (`docs/art/slice-v1.png`).
+
 ## 5. Animaciones de la ballenita
 
 Direcciones isométricas: **SE, SW, NE, NW**. Se dibujan **SE y NE**; SW y NW se obtienen por espejo horizontal. Hay que evitar detalles asimétricos en el cuerpo; si un accesorio los necesita, se dibujan las 4 direcciones.

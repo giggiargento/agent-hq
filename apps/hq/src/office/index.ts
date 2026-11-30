@@ -2,7 +2,8 @@
 // the OfficeHandle (see contract.ts). The office only renders what it is told.
 
 import Phaser from 'phaser';
-import type { MountOffice, OfficeAgent, OfficeHandle } from './contract';
+import type { MountOffice, OfficeAgent, OfficeHandle, OfficeOptions } from './contract';
+import type { OfficeLayout } from './world/layout';
 import { OfficeScene, type OfficeBridge } from './scenes/OfficeScene';
 import { SpriteLabScene } from './scenes/SpriteLabScene';
 
@@ -15,9 +16,12 @@ function sameAgent(a: OfficeAgent, b: OfficeAgent): boolean {
     a.avatar?.body === b.avatar?.body && a.avatar?.head === b.avatar?.head && a.avatar?.eyes === b.avatar?.eyes && a.avatar?.fin === b.avatar?.fin;
 }
 
-export const mountOffice: MountOffice = (container, options) => {
+export const mountOffice: MountOffice = (container, options) => mountOfficeWith(container, options);
+
+/** Internal (dev harness only): mounts the office with an alternative layout (e.g. the art vertical slice). */
+export function mountOfficeWith(container: HTMLElement, options: OfficeOptions, layout?: OfficeLayout): OfficeHandle {
   const bridge: OfficeBridge = {
-    options, agents: [], mode: 'working', replay: false, selected: null,
+    layout, options, agents: [], mode: 'working', replay: false, selected: null,
     reducedMotion: !!options.reducedMotion, userZoom: null, labOpen: false, queue: [],
   };
   const scene = new OfficeScene(bridge);
@@ -108,4 +112,4 @@ export const mountOffice: MountOffice = (container, options) => {
   // Non-enumerable debug hook (dev harness / devtools only).
   Object.defineProperty(handle, '__game', { value: game, enumerable: false });
   return handle;
-};
+}

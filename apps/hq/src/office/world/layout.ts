@@ -42,7 +42,7 @@ export interface Room { id: string; floor: FloorPatch[]; props: PropPlacement[];
 export interface WallFeature {
   side: 'right' | 'left';  // right = along gx at gy=0, left = along gy at gx=0
   from: number; to: number; // tile coordinates along the wall
-  kind: 'window' | 'porthole' | 'sign-whale' | 'screen-agent-pod' | 'screen-mission-log' | 'sign-hq' | 'sign-coffee';
+  kind: 'window' | 'porthole' | 'pillar' | 'sign-whale' | 'screen-agent-pod' | 'screen-mission-log' | 'sign-hq' | 'sign-coffee';
 }
 
 export interface Lamp { gx: number; gy: number; z: number }
@@ -145,10 +145,10 @@ export const OFFICE: OfficeLayout = {
         { sprite: 'plant-coral-03', gx: 15, gy: 0 },
         { sprite: 'plant-seaweed-03', gx: 17, gy: 0, anim: { frames: ['plant-seaweed-03/0', 'plant-seaweed-03/1', 'plant-seaweed-03/2', 'plant-seaweed-03/3'], fps: 3 } },
         { sprite: 'plant-coral-04', gx: 17, gy: 1 },
-        // potted corals and a candle on the window sill
-        { sprite: 'pot-coral-01', gx: 10, gy: 0, z: 24, blocks: false, depthBias: -8 },
-        { sprite: 'pot-coral-02', gx: 13, gy: 0, z: 24, blocks: false, depthBias: -8 },
-        { sprite: 'deco-candle', gx: 16, gy: 0, z: 6, blocks: false, depthBias: -8 },
+        // coral planters standing on the floor under the windows (nothing floats on the sill)
+        { sprite: 'planter-coral-01', gx: 10, gy: 0 },
+        { sprite: 'planter-coral-02', gx: 13, gy: 0 },
+        { sprite: 'planter-coral-01', gx: 16, gy: 0 },
       ],
       spots: [],
     },
@@ -268,24 +268,58 @@ export const OFFICE: OfficeLayout = {
     { side: 'right', from: 6.0, to: 9.0, kind: 'screen-mission-log' },
     { side: 'right', from: 9.3, to: 13.2, kind: 'window' },
     { side: 'right', from: 13.5, to: 17.6, kind: 'window' },
+    // stone pillars between the big windows and at the wall joints (architecture with depth)
+    { side: 'right', from: 9.0, to: 9.3, kind: 'pillar' },
+    { side: 'right', from: 13.2, to: 13.5, kind: 'pillar' },
+    { side: 'right', from: 17.6, to: 17.95, kind: 'pillar' },
+    { side: 'left', from: 3.85, to: 4.15, kind: 'pillar' },
+    { side: 'left', from: 7.85, to: 8.0, kind: 'pillar' },
+    { side: 'left', from: 12.2, to: 12.4, kind: 'pillar' },
   ],
   lamps: [
-    // desk lamps hang over the monitor half of a desk, so the cord never crosses a seated whale's face
-    // warm light pools in the aisles in front of the desks (lamps themselves are not drawn)
-    { gx: 2.6, gy: 2.4, z: 74 }, { gx: 7, gy: 7.6, z: 70 }, { gx: 12, gy: 6.6, z: 70 },
-    { gx: 7, gy: 11.6, z: 70 }, { gx: 13, gy: 9.6, z: 70 }, { gx: 2.4, gy: 9, z: 74 },
-    { gx: 2.8, gy: 12.4, z: 72 }, { gx: 15, gy: 12, z: 74 }, { gx: 11, gy: 2.4, z: 78 },
+    // floor lanterns: each one is the visible source of a warm floor pool; their cells are not walkable
+    { gx: 1.5, gy: 4.5, z: 0 }, { gx: 4.5, gy: 8.5, z: 0 }, { gx: 10.45, gy: 7.4, z: 0 },
+    { gx: 15.6, gy: 6.5, z: 0 }, { gx: 11.5, gy: 10.4, z: 0 }, { gx: 6.5, gy: 12.5, z: 0 },
+    { gx: 9.4, gy: 2.5, z: 0 }, { gx: 16.5, gy: 13.5, z: 0 },
   ],
   hangingSigns: [{ id: 'sign-sandbox', sprite: 'sign-sandbox-off', gx: 10.6, gy: 3.2, z: 92 }],
-  outside: [
-    { sprite: 'coral-cluster-02', gx: -1.2, gy: 14.2, layer: 'front' },
-    { sprite: 'coral-cluster-03', gx: 4.2, gy: 15, layer: 'front' },
-    { sprite: 'coral-cluster-01', gx: 11, gy: 15.1, layer: 'front' },
-    { sprite: 'coral-cluster-02', gx: 18.3, gy: 13.6, layer: 'front' },
-    { sprite: 'coral-cluster-01', gx: 7.5, gy: 15.4, layer: 'front' },
-    { sprite: 'coral-cluster-02', gx: 18.6, gy: 2.5, layer: 'front' },
-    { sprite: 'coral-cluster-01', gx: 18.6, gy: 1.2, layer: 'front' },
+  // the exterior reef is generated procedurally around the foundations (assets/reef.ts), no repeated sprites
+  outside: [],
+};
+
+/**
+ * Art vertical slice (dev only, `office-dev.html?view=slice`): one corner of the office at full quality — a
+ * panoramic window between pillars, a complete workstation with a whale working, warm lantern + desk lamp,
+ * interior planters and the exterior reef under the front wall.
+ */
+const slicePod = deskPod('desk-1', 3, 3, ['deco-books', 'deco-lamp', 'deco-mug'], { left: ['deco-papers'] });
+export const SLICE: OfficeLayout = {
+  cols: 8, rows: 6, wallHeight: 144,
+  expansionZone: { x0: -9, y0: -9, x1: -9, y1: -9 },
+  rooms: [{
+    id: 'slice', floor: [],
+    props: [
+      ...slicePod.props,
+      { sprite: 'planter-coral-01', gx: 1, gy: 0 }, { sprite: 'planter-coral-02', gx: 6, gy: 0 },
+      { sprite: 'pot-plant-02', gx: 0, gy: 0 }, { sprite: 'pot-coral-02', gx: 0, gy: 4 },
+      { sprite: 'aquarium', gx: 0, gy: 2 },
+      { id: 'bookshelf-1', sprite: 'bookshelf-01', gx: 7, gy: 1, fd: 2, interact: 'knowledge' },
+      { sprite: 'deco-books', gx: 5, gy: 3, z: -19, blocks: false, depthBias: 1 },
+      { sprite: 'plant-seaweed-01', gx: 7, gy: 4, anim: { frames: ['plant-seaweed-01/0', 'plant-seaweed-01/1', 'plant-seaweed-01/2', 'plant-seaweed-01/3'], fps: 3 } },
+      candle(6, 4),
+    ],
+    spots: [slicePod.spot, { id: 'rest-1', kind: 'rest_spot', gx: 1, gy: 4, face: 'se', lift: 0 }],
+  }],
+  walls: [
+    { side: 'right', from: 0.25, to: 0.6, kind: 'pillar' },
+    { side: 'right', from: 0.6, to: 7.4, kind: 'window' },
+    { side: 'right', from: 7.4, to: 7.75, kind: 'pillar' },
+    { side: 'left', from: 0.6, to: 4.4, kind: 'sign-coffee' },
+    { side: 'left', from: 4.6, to: 4.9, kind: 'pillar' },
   ],
+  lamps: [{ gx: 5.5, gy: 2.5, z: 0 }],
+  hangingSigns: [],
+  outside: [],
 };
 
 // ---- derived data ----
@@ -316,6 +350,10 @@ export function buildLayout(layout: OfficeLayout = OFFICE): BuiltLayout {
       }
     }
     spots.push(...room.spots);
+  }
+  for (const l of layout.lamps) {
+    const x = Math.floor(l.gx), y = Math.floor(l.gy);
+    if (x >= 0 && y >= 0 && x < cols && y < rows) blocked[y * cols + x] = 1;
   }
   return { layout, floor, blocked, props, spots };
 }

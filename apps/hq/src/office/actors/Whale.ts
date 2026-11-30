@@ -140,6 +140,13 @@ export class Whale {
 
   get id(): string { return this.agent.id; }
 
+  /** Debug overlay data: world position of the feet pivot, the per-frame anchors and the hit rectangle. */
+  debugInfo(): { x: number; y: number; anchors: { head: number[]; eyes: number[]; fin: number[] } | null; px: number; py: number; flip: boolean } {
+    const f = this.body.frame;
+    const anchors = (f.customData as { anchors?: { head: number[]; eyes: number[]; fin: number[] } }).anchors ?? null;
+    return { x: this.container.x, y: this.container.y, anchors, px: f.pivotX * f.width, py: f.pivotY * f.height, flip: this.container.scaleX < 0 };
+  }
+
   // ---- label layout (driven by the scene so neighbours' tags and bubbles never overlap) ----
   /** px the name tag is pushed down / the bubble is pushed up to avoid neighbours. */
   tagDrop = 0;

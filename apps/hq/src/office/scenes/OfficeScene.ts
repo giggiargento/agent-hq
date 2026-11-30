@@ -6,10 +6,14 @@ import type { BubbleIcon, OfficeAgent, OfficeMode, OfficeOptions } from '../cont
 import { generateAll, ensureWhaleAnims } from '../assets/index';
 import { buildFloor, buildWalls, paintAgentPod, paintMissionLog, paintSignCoffee, paintSignHq, paintSignWhale, type CanvasAt } from '../assets/tiles';
 import { ensureBubbleTexture } from '../assets/ui';
-import { buildLayout, OFFICE, type BuiltLayout, type PropPlacement, type Spot, type SpotKind } from '../world/layout';
+import { buildFrameReef, buildSeabed } from '../assets/reef';
+import { buildLayout, OFFICE, type OfficeLayout, type BuiltLayout, type PropPlacement, type Spot, type SpotKind } from '../world/layout';
 import { isoX, isoY } from '../world/iso';
 import { Grid } from '../systems/pathfinding';
-import { rowDepth, stripDepths } from '../systems/depth';
+import { characterDepth, rowDepth, stripDepths } from '../systems/depth';
+
+/** Non-blocking floor furniture that still gets a contact shadow. */
+const CONTACT_SHADOW = new Set(['chair-office', 'stool', 'seat-pouf', 'beanbag-purple', 'beanbag-teal', 'beanbag-pink', 'reading-armchair']);
 import { intentFor } from '../systems/behavior';
 import { Whale, type WhaleHost } from '../actors/Whale';
 import { Lighting } from '../lighting';
@@ -19,6 +23,8 @@ import { P } from '../palette';
 
 /** Shared state between the handle (React side) and the scene; read on create, updated live. */
 export interface OfficeBridge {
+  /** Internal (dev only): alternative room layout, e.g. the art vertical slice. Defaults to OFFICE. */
+  layout?: OfficeLayout;
   options: OfficeOptions;
   agents: OfficeAgent[];
   mode: OfficeMode;
@@ -96,7 +102,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   create(): void {
     generateAll(this);
     ensureWhaleAnims(this, 'whale-base');
-    this.built = buildLayout(OFFICE);
+    this.built = buildLayout(this.bridge.layout ?? OFFICE);
     const L = this.built.layout;
     this.grid = new Grid(L.cols, L.rows, this.built.blocked);
     for (let y = 0; y < L.rows; y++) for (let x = 0; x < L.cols; x++) if (!this.built.blocked[y * L.cols + x]) this.walkCells.push(y * L.cols + x);
@@ -180,6 +186,11 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     for (const d of [14, 30]) {
       g.beginPath(); g.moveTo(Lf.x, Lf.y - H - d); g.lineTo(A.x, A.y - H - d); g.lineTo(R.x, R.y - H - d); g.strokePath();
     }
+    // the office stands on rock foundations on the seabed, surrounded by an organic reef (midground)
+    const sb = buildSeabed(L.cols, L.rows, 40);
+    if (this.textures.exists('seabed')) this.textures.remove('seabed');
+    this.textures.addCanvas('seabed', sb.pc.toCanvas());
+    this.interior.add(this.add.image(0, 0, 'seabed').setOrigin(sb.ox / sb.pc.w, sb.oy / sb.pc.h));
   }
 
   /** Foreground framing fixed to the screen edges: lush corals / seaweed in the corners, softly darker. */
@@ -187,7 +198,9 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     this.frameLayer = this.add.layer().setDepth(6.5);
     // k = integer on-screen scale; hang = hanging from the top edge (flipped vertically)
     const add = (frame: string, sx: number, sy: number, k: number, flip = false, hang = false) => {
-      const img = this.add.image(0, 0, 'props', frame).setScrollFactor(0).setOrigin(0.5, hang ? 0 : 1).setTint(0xe8ecff).setFlipX(flip).setFlipY(hang);
+      const [tex, fr] = frame.startsWith('reef-frame') ? [frame, undefined] : ['props', frame];
+      if (frame.startsWith('reef-frame') && !this.textures.exists(frame)) this.textures.addCanvas(frame, buildFrameReef(Number(frame.slice(11)) * 97 + 13).toCanvas());
+      const img = this.add.image(0, 0, tex, fr).setScrollFactor(0).setOrigin(0.5, hang ? 0 : 1).setTint(0xe8ecff).setFlipX(flip).setFlipY(hang);
       img.setData('k', k);
       this.frameLayer.add(img);
       this.frameImgs.push({ img, sx, sy, dy: 0 });
@@ -195,11 +208,11 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     // dense, overlapping coral masses framing the screen edges (concept): left column, top-left hanging,
     // right edge and both bottom corners; nothing reaches the walkways in the middle
     add('plant-seaweed-01/1', 0.012, 0.5, 2);
-    add('coral-cluster-03', 0.0, 0.8, 2);
-    add('coral-cluster-02', 0.01, 1.08, 2);
+    add('reef-frame-1', 0.0, 0.8, 1);
+    add('reef-frame-2', 0.02, 1.08, 1);
     add('plant-seaweed-02/2', 0.99, 0.56, 2, true);
     add('plant-coral-04', 0.99, 0.82, 2, true);
-    add('coral-cluster-01', 0.99, 1.08, 2, true);
+    add('reef-frame-3', 0.985, 1.08, 1, true);
     add('plant-coral-01', 0.2, 1.06, 2);
     add('plant-coral-03', 0.8, 1.06, 2, true);
     // warm bulbs hanging from the top edge (only a short cord, a bulb and its glow)
@@ -227,6 +240,70 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   }
 
   private readonly labelOrder: Whale[] = [];
+  private debugStatic: Phaser.GameObjects.Graphics | null = null;
+  private debugDyn: Phaser.GameObjects.Graphics | null = null;
+
+  /**
+   * Optional debug view (dev only, off by default): prop pivots (red), footprints (green), support heights of
+   * raised items (yellow), blocked cells (red tint), interaction spots + facing (blue), light sources (orange),
+   * whale feet pivots, per-frame anchors and hit areas (cyan).
+   */
+  setDebug(on: boolean): void {
+    this.debugStatic?.destroy(); this.debugDyn?.destroy();
+    this.debugStatic = this.debugDyn = null;
+    if (!on) return;
+    const L = this.built.layout;
+    const g = this.add.graphics().setDepth(9.7);
+    const P2 = (u: number, v: number) => ({ x: isoX(u, v), y: isoY(u, v) });
+    g.fillStyle(0xff3355, 0.22);
+    for (let y = 0; y < L.rows; y++) for (let x = 0; x < L.cols; x++) {
+      if (!this.built.blocked[y * L.cols + x]) continue;
+      g.fillPoints([P2(x, y), P2(x + 1, y), P2(x + 1, y + 1), P2(x, y + 1)], true);
+    }
+    for (const p of this.built.props) {
+      const fw = p.fw ?? 1, fd = p.fd ?? 1;
+      g.lineStyle(1, 0x22ff88, 0.9);
+      g.strokePoints([P2(p.gx, p.gy), P2(p.gx + fw, p.gy), P2(p.gx + fw, p.gy + fd), P2(p.gx, p.gy + fd)], true);
+      const pv = P2(p.gx + fw, p.gy + fd);
+      g.lineStyle(1, 0xff2244, 1); g.lineBetween(pv.x - 3, pv.y, pv.x + 3, pv.y); g.lineBetween(pv.x, pv.y - 3, pv.x, pv.y + 3);
+      if (p.z) { g.lineStyle(1, 0xffe27a, 1); g.lineBetween(pv.x, pv.y, pv.x, pv.y - p.z); g.strokeCircle(pv.x, pv.y - p.z, 2); }
+    }
+    for (const s of this.built.spots) {
+      const c0 = P2(s.gx + 0.5, s.gy + 0.5);
+      g.lineStyle(1, 0x5cb3ea, 1); g.strokeCircle(c0.x, c0.y, 4);
+      const d = s.face === 'se' ? [1, 0] : s.face === 'sw' ? [0, 1] : s.face === 'ne' ? [0, -1] : [-1, 0];
+      const e = P2(s.gx + 0.5 + d[0] * 0.4, s.gy + 0.5 + d[1] * 0.4);
+      g.lineBetween(c0.x, c0.y, e.x, e.y);
+    }
+    g.lineStyle(1, 0xffb347, 1);
+    for (const l of L.lamps) { const c0 = P2(l.gx, l.gy); g.strokeCircle(c0.x, c0.y - 16, 5); }
+    this.debugStatic = g;
+    this.debugDyn = this.add.graphics().setDepth(9.8);
+    this.hudCam.ignore([g, this.debugDyn]);
+  }
+
+  private drawDebugWhales(): void {
+    const g = this.debugDyn!;
+    g.clear();
+    for (const w of this.whales.values()) {
+      const d = w.debugInfo();
+      g.lineStyle(1, 0x00e5ff, 1);
+      g.lineBetween(d.x - 4, d.y, d.x + 4, d.y); g.lineBetween(d.x, d.y - 4, d.x, d.y + 4);
+      const sx = d.flip ? -1 : 1;
+      g.strokeRect(d.x + (d.flip ? -(66 - d.px) : 14 - d.px), d.y + 20 - d.py, 52, 54);
+      if (d.anchors) for (const k of ['head', 'eyes', 'fin'] as const) {
+        const a = d.anchors[k];
+        g.fillStyle(k === 'head' ? 0xff0000 : k === 'eyes' ? 0x00ff00 : 0x0066ff, 1);
+        g.fillRect(d.x + sx * (a[0] - d.px) - 1, d.y + (a[1] - d.py) - 1, 3, 3);
+      }
+    }
+  }
+
+  /** Soft elliptical contact shadow on the floor (shared 'shadow' frame, scaled to the footprint). */
+  private addContactShadow(x: number, y: number, tiles: number): void {
+    const s = this.add.image(x, y, 'world-ui', 'shadow').setAlpha(0.32).setScale(tiles * 1.7, tiles * 1.5);
+    this.floorDecor.add(s);
+  }
 
 
   /**
@@ -403,8 +480,15 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
       else { img.setDepth(100 + img.y); this.wallsFront.add(img); } // never faded: corals stay solid
     }
 
-    // warm light pools (the lamps themselves are not drawn: only their light on the floor matters)
-    for (const l of L.lamps) this.lighting.addLamp(isoX(l.gx, l.gy), isoY(l.gx, l.gy), this.floorDecor);
+    // floor lanterns: visible light sources standing on the floor, each with its warm pool and a small glow
+    for (const l of L.lamps) {
+      const x = Math.round(isoX(l.gx, l.gy)), y = Math.round(isoY(l.gx, l.gy));
+      const lantern = this.add.image(x, y, 'props', 'floor-lantern').setDepth(characterDepth(y) - 1);
+      this.world.add(lantern);
+      this.addContactShadow(x, y, 0.45);
+      this.lighting.addLamp(x, y, this.floorDecor, 1.6);
+      this.lighting.addBulb(x, y - 16, 0xffb347, 0.32);
+    }
     if (!this.anims.exists('lamp-flicker')) {
       this.anims.create({ key: 'lamp-flicker', frames: [{ key: 'props', frame: 'lamp-hanging/0', duration: 4200 }, { key: 'props', frame: 'lamp-hanging/1', duration: 90 }, { key: 'props', frame: 'lamp-hanging/0', duration: 1600 }, { key: 'props', frame: 'lamp-hanging/1', duration: 70 }], repeat: -1 });
     }
@@ -485,6 +569,11 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
       const lamp = p.sprite === 'deco-lamp';
       const lu = lamp ? 0.63 : 0.84, lv = lamp ? 0.37 : 0.51, lz = 19.5 + (lamp ? 15 : 7) + (p.z ?? 0);
       this.lighting.addBulb(isoX(p.gx + lu, p.gy + lv), isoY(p.gx + lu, p.gy + lv) - lz, 0xffb347, lamp ? 0.42 : 0.3);
+    }
+    // soft contact shadow under every floor-standing object (anchored at its footprint center)
+    if (!p.z && p.blocks !== false || CONTACT_SHADOW.has(p.sprite)) {
+      const cx = isoX(p.gx + fw / 2, p.gy + fd / 2), cy = isoY(p.gx + fw / 2, p.gy + fd / 2);
+      this.addContactShadow(cx, cy, (fw + fd) / 2);
     }
     if (p.id === 'approval-box') this.mailbox = imgs[0];
     if (p.interact) {
@@ -689,7 +778,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     const L = this.built.layout;
     return {
       x0: isoX(0, L.rows) + 8, x1: isoX(L.cols, 0) - 8,
-      y0: isoY(0, 0) - L.wallHeight - 34, y1: isoY(L.cols, L.rows) + 58,
+      y0: isoY(0, 0) - L.wallHeight - 34, y1: isoY(L.cols, L.rows) + 150,
     };
   }
 
@@ -709,7 +798,10 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   private fitCamera(center: boolean): void {
     const cam = this.cameras.main;
     cam.setZoom(Phaser.Math.Clamp(this.bridge.userZoom ?? this.fitZoom(), this.minZoom(), this.maxZoom()));
-    if (center) cam.centerOn(ROOM_CX + 40, ROOM_CY + 30);
+    if (center) {
+      const L = this.built.layout;
+      cam.centerOn(isoX(L.cols / 2, L.rows / 2) + 10, isoY(L.cols / 2, L.rows / 2) - L.wallHeight * 0.25);
+    }
     this.clampCamera();
     this.layoutFrame();
     // cover the viewport with the far ocean even on huge screens
@@ -729,7 +821,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     const top = Math.abs(Phaser.Math.Clamp(0, xa, xb)) / 2 - L.wallHeight - 46;
     const fx = isoX(L.cols, L.rows);
     const xf = Phaser.Math.Clamp(fx, xa, xb);
-    const bottom = (xf <= fx ? isoY(L.cols, L.rows) - (fx - xf) / 2 : isoY(L.cols, L.rows) - (xf - fx) / 2) + 58;
+    const bottom = (xf <= fx ? isoY(L.cols, L.rows) - (fx - xf) / 2 : isoY(L.cols, L.rows) - (xf - fx) / 2) + 150;
     const lo = Math.max(b.y0, top) + hh, hi = Math.min(b.y1, bottom) - hh;
     const cy = lo > hi ? (lo + hi) / 2 : Phaser.Math.Clamp(my, lo, hi);
     if (cx !== mx || cy !== my) cam.centerOn(cx, cy);
@@ -993,6 +1085,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     const dt = Math.min(0.1, deltaMs / 1000), now = this.time.now;
     for (const w of this.whales.values()) w.update(dt, now);
     this.layoutLabels();
+    if (this.debugDyn) this.drawDebugWhales();
     this.updateAmbient(dt, now);
     this.lighting.update(dt, now, this.reducedMotion);
     // expire collaboration overrides

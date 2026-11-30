@@ -170,3 +170,117 @@ export function coralClump(pc: PixelCanvas, x: number, y: number, scale: number,
   lobeBush(pc, x - 11 * s, y + 1, 0.6 * s, RAMPS.periwinkle, seed + 5);
   if (s >= 1.3 && r() < 0.6) tubes(pc, x + 2 * s, y + 2, 3, RAMPS.teal, seed + 6);
 }
+
+// ---- more reef families (pass 6b): brain coral, sea fan, anemone, irregular rocks, organic reef groups ----
+
+/** Rounded brain coral: a shaded dome with meandering grooves. */
+export function brainCoral(pc: PixelCanvas, x: number, y: number, rx: number, ramp: CoralRamp, seed: number): void {
+  const mask = new PixelCanvas(pc.w, pc.h);
+  const ry = rx * 0.72;
+  mask.ellipse(x, y - ry * 0.55, rx, ry, ON);
+  const sh = shadeMask(mask, ramp, 0, seed);
+  const ph = (seed % 7) * 0.9;
+  for (let yy = Math.floor(y - ry * 1.6); yy < y; yy++) for (let xx = Math.floor(x - rx); xx < x + rx; xx++) {
+    const i = yy * sh.w + xx;
+    if (xx < 0 || yy < 0 || xx >= sh.w || yy >= sh.h || !(sh.px[i] >>> 24) || sh.px[i] === ramp[3]) continue;
+    const a = (xx - x) / rx, b = (yy - y) / ry;
+    if (Math.abs(Math.sin(a * 5 + Math.sin(b * 6 + ph) * 1.8)) < 0.34) sh.px[i] = ramp[2];
+  }
+  pc.blit(sh, 0, 0);
+}
+
+/** Sea fan: a flat lattice fan on a short stalk (a few lit veins). */
+export function seaFan(pc: PixelCanvas, x: number, y: number, size: number, ramp: CoralRamp, seed: number, lean = 0): void {
+  const r = rng(seed);
+  const mask = new PixelCanvas(pc.w, pc.h);
+  const R = 22 * size;
+  // veins radiating from the base
+  const n = 7 + Math.floor(r() * 3);
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + lean + (i - (n - 1) / 2) * 0.26;
+    let cx = x, cy = y;
+    const len = R * (0.75 + r() * 0.25);
+    for (let t = 0; t < len; t++) { cx += Math.cos(a + Math.sin(t * 0.2 + i) * 0.08); cy += Math.sin(a); mask.ellipse(cx, cy, 0.9, 0.9, ON); }
+  }
+  // cross-links (lattice) between veins
+  for (let k = 0.3; k < 1; k += 0.18) {
+    for (let a = -Math.PI / 2 + lean - (n / 2) * 0.26; a < -Math.PI / 2 + lean + (n / 2) * 0.26; a += 0.05) {
+      if (r() < 0.75) mask.set(Math.round(x + Math.cos(a) * R * k), Math.round(y + Math.sin(a) * R * k), ON);
+    }
+  }
+  mask.rect(Math.round(x - 1), Math.round(y - 3), 3, 4, ON);
+  pc.blit(shadeMask(mask, ramp, 0, seed), 0, 0);
+}
+
+/** Anemone: a soft body with many swaying tentacles with glowing tips. */
+export function anemone(pc: PixelCanvas, x: number, y: number, size: number, ramp: CoralRamp, seed: number, frame = 0): void {
+  const r = rng(seed);
+  const mask = new PixelCanvas(pc.w, pc.h);
+  mask.ellipse(x, y - 2 * size, 5 * size, 3 * size, ON);
+  const tips: [number, number][] = [];
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const bx = x + (i - (n - 1) / 2) * 1.1 * size, a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.16;
+    let cx = bx, cy = y - 3 * size;
+    const len = (7 + r() * 4) * size;
+    for (let t = 0; t < len; t++) {
+      cx += Math.cos(a) + Math.sin(t * 0.3 + i + frame) * 0.15; cy += Math.sin(a);
+      mask.ellipse(cx, cy, 0.9, 0.9, ON);
+    }
+    tips.push([cx, cy]);
+  }
+  pc.blit(shadeMask(mask, ramp, 0, seed), 0, 0);
+  for (const [tx, ty] of tips) pc.set(Math.round(tx), Math.round(ty), c('c2'));
+}
+
+/** Irregular reef rock (lumpy, solid, shaded) — the base corals grow on. */
+export function rock(pc: PixelCanvas, x: number, y: number, w: number, h: number, seed: number): void {
+  const r = rng(seed);
+  const mask = new PixelCanvas(pc.w, pc.h);
+  const lumps = 3 + Math.floor(w / 10);
+  for (let i = 0; i < lumps; i++) {
+    const lx = x + (i / (lumps - 1) - 0.5) * w * 0.8 + (r() - 0.5) * 4;
+    const lr = h * (0.45 + r() * 0.6);
+    mask.ellipse(lx, y - lr * 0.55, Math.min(w * 0.35, lr * (1.0 + r() * 0.6)), lr, ON);
+    if (r() < 0.6) mask.ellipse(lx + (r() - 0.5) * lr, y - lr * 1.2, lr * 0.55, lr * 0.5, ON);
+  }
+  // flat bottom on the ground
+  for (let yy = Math.floor(y); yy < pc.h; yy++) for (let xx = 0; xx < pc.w; xx++) mask.set(xx, yy, 0);
+  pc.blit(shadeMask(mask, [c('n2'), c('o3'), c('o2'), c('o0')], 0.07, seed), 0, 0);
+}
+
+/**
+ * An organic reef group grown on a rock: random selection and placement of families (branching, brain,
+ * fan, lobes, anemone, kelp, tubes) with varied heights, sizes, orientation and colours — every seed differs.
+ */
+export function reefGroup(pc: PixelCanvas, x: number, y: number, scale: number, seed: number, frame = 0): void {
+  const r = rng(seed);
+  const s = scale;
+  const w = (30 + r() * 30) * s, rh = (4 + r() * 3) * s;
+  rock(pc, x, y, w * 0.8, rh, seed + 1);
+  const top = y - rh * 0.9;
+  type Piece = [number, () => void];
+  const pieces: Piece[] = [];
+  const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)];
+  const warm = [RAMPS.pink, RAMPS.magenta, RAMPS.orange] as const;
+  const cool = [RAMPS.purple, RAMPS.violet, RAMPS.periwinkle] as const;
+  const green = [RAMPS.green, RAMPS.teal] as const;
+  const n = 5 + Math.floor(r() * 3 * Math.min(2, s));
+  for (let i = 0; i < n; i++) {
+    const px = x + (r() - 0.5) * w * 0.85, py = top + r() * 3 * s;
+    const fam = i === 0 ? 5 : i === 1 ? 0 : Math.floor(r() * 7); // always some height (kelp) and a branching coral
+    const k = s * (0.6 + r() * 0.7);
+    switch (fam) {
+      case 0: pieces.push([py, () => branchCoral(pc, px, py, 1.05 * k, pick(warm), seed + i * 13)]); break;
+      case 1: pieces.push([py + 2, () => brainCoral(pc, px, py + 1, 7 * k, pick(cool), seed + i * 13)]); break;
+      case 2: pieces.push([py - 1, () => seaFan(pc, px, py, 0.9 * k, pick([...warm, RAMPS.violet]), seed + i * 13, (r() - 0.5) * 0.6)]); break;
+      case 3: pieces.push([py + 1, () => lobeBush(pc, px, py, 0.7 * k, pick(cool), seed + i * 13, r() < 0.4)]); break;
+      case 4: pieces.push([py + 2, () => anemone(pc, px, py + 1, 0.9 * k, pick([RAMPS.pink, RAMPS.orange, RAMPS.violet]), seed + i * 13, frame)]); break;
+      case 5: pieces.push([py - 3, () => kelp(pc, px, py, (28 + r() * 30) * k, pick(green), seed + i * 13, frame)]); break;
+      default: pieces.push([py + 2, () => tubes(pc, px, py + 1, 2 + Math.floor(r() * 2), pick([RAMPS.teal, RAMPS.orange]), seed + i * 13)]);
+    }
+  }
+  // back to front
+  pieces.sort((a, b) => a[0] - b[0]);
+  for (const [, draw] of pieces) draw();
+}

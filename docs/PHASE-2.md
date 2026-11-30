@@ -54,3 +54,12 @@ Referencia: [docs/art/concept-reference.webp](art/concept-reference.webp). Captu
 - **Globos**: blancos y redondeados con contorno oscuro e ícono de color (`</>`, check, lupa, lamparita…), mapeados a los estados reales; `zzz` al dormir.
 
 Pendiente frente al concepto: la baranda inferior es recta (no curva) y el ojo de buey no muestra un nivel inferior; los íconos de gráfico y destello del concepto no existen en el contrato de globos (se usan los actuales); la ballenita barista/lectora aparece solo cuando un agente ocioso elige ese lugar; los whales del concepto no tienen chorro (se mantiene por pedido previo de diseño).
+
+## Pase de arte 6 — diseño de entorno y de nivel (2026-11-29)
+Primero un **corte vertical** de máxima calidad (`office-dev.html?view=slice`, [slice-v1](art/slice-v1.png)): ventanal panorámico entre pilares, puesto completo con ballenita trabajando, farol y lámpara cálidos, jardineras y acuario, arrecife exterior integrado. Luego el mismo estándar en toda la oficina.
+- **Composición**: la oficina ya no flota: su pared frontal se apoya en cimientos de roca sobre un fondo marino con arrecife orgánico (capa media), con océano y siluetas por las ventanas (fondo) y masas de arrecife únicas en los bordes (frente). Pilares de piedra entre ventanales, vigas de techo y zonas diferenciadas (café, operaciones, grupos de escritorios, biblioteca, lounge, reuniones, aprobaciones).
+- **Escala y apoyos**: escala de referencia desde la ballenita; todo apoyado en superficies (jardineras de piso en vez de macetas flotando en el alféizar), sombras de contacto bajo todos los muebles, faroles de piso como fuente visible de cada pozo de luz (sus celdas no son caminables). Vista de depuración opcional (`?debug=1` o tecla G) con pivots, huellas, apoyos, colisiones y anclajes ([captura](art/office-debug.png)).
+- **Arrecife**: nuevas familias (cerebro, abanico, anémona, roca irregular) y grupos generados por semilla, sin repeticiones ([hoja](art/corals-sheet.png)).
+- **Técnica**: máscaras con sombreado por píxel, sprite de matriz de píxeles hecha a mano (farol), lienzo pre-rasterizado (fondo marino) y texturas únicas por posición para el marco.
+
+Pendiente: los escritorios siguen teniendo una sola orientación (varía el agrupamiento y la decoración, no la geometría); la baranda inferior sigue recta; el corte vertical requiere zoom ×4 por el tamaño de la sala y su captura es un compuesto de dos encuadres.

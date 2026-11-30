@@ -191,15 +191,27 @@ function glassView(sh: WallShape, s: number, z: number): number {
   }
   // one wide, soft light ray
   if (t > 0.3 && Math.abs(((ws + wz * 0.5 + seed * 3) % (W + 30)) - W * 0.55) < 6) return rgba(P.o6, 90);
-  if (t > 0.66) return rgba(P.o5, 165);
-  if (t > 0.33) return rgba(P.o4, 175);
-  return rgba(P.o3, 195);
+  // luminous turquoise near the surface, deepening to Whalemate blues
+  if (t > 0.72) return rgba(P.w3, 170);
+  if (t > 0.46) return rgba(P.o6, 190);
+  if (t > 0.2) return rgba(P.o5, 205);
+  return rgba(P.o4, 220);
 }
 
 /** Wall pixel at (s along the wall in px, z height). Returns 0 for glass (transparent). */
 function wallPixel(s: number, z: number, x: number, y: number, wallH: number, lit: boolean, feats: { f: WallFeature; sh: WallShape }[]): number {
   const L = (a: keyof typeof P, b: keyof typeof P) => (lit ? c(a) : c(b));
   for (const { f, sh } of feats) {
+    if (f.kind === 'pillar') {
+      // round stone column with a brass-ringed capital and base (wider than the shaft)
+      const cap = z > wallH - 14 || z < 12, ring = Math.abs(z - (wallH - 14)) < 1.2 || Math.abs(z - 12) < 1.2;
+      const inset = cap ? -2 : 1.5;
+      if (s < sh.s0 + inset || s > sh.s1 - inset) continue;
+      const t = (s - (sh.s0 + inset)) / Math.max(1, sh.s1 - sh.s0 - 2 * inset);
+      if (ring) return t < 0.35 ? c('d3') : c('d2');
+      if (t < 0.12 || t > 0.9) return c('n0');
+      return t < 0.35 ? L('n4', 'n3') : t < 0.65 ? L('n3', 'n2') : L('n2', 'n1');
+    }
     if (f.kind === 'window') {
       if (inArch(sh, s, z, 0)) {
         if (!inArch(sh, s, z, 4)) {

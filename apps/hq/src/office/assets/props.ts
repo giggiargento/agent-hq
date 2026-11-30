@@ -604,6 +604,19 @@ function plants(): FrameSpec[] {
     }, c('o1')));
   }
 
+  // Planters (wooden boxes) along the window wall: interior corals only grow in pots / planters / aquariums.
+  for (const [name, seed] of [['planter-coral-01', 31], ['planter-coral-02', 57]] as const) {
+    out.push(prop(name, 1, 1, 64, 1, (iso, pc) => {
+      iso.box(0.12, 0.2, 0.88, 0.8, 0, 12, c('d2'), c('d2'), c('d1'), c('d3'));
+      iso.faceV(0.8, 0.12, 0.88, 5, 6, c('d1'));
+      iso.top(0.16, 0.24, 0.84, 0.76, 12, c('d0'));
+      const cx = iso.sx(0.5, 0.5), cy = iso.sy(0.5, 0.5, 12);
+      kelp(pc, cx - 7, cy, 30, RAMPS.green, seed, 0, true);
+      branchCoral(pc, cx + 2, cy + 1, 0.8, seed % 2 ? RAMPS.pink : RAMPS.magenta, seed + 1);
+      lobeBush(pc, cx + 8, cy + 2, 0.45, RAMPS.purple, seed + 2, true);
+    }, c('o1')));
+  }
+
   // Big framing clusters (3x3 footprint): dense, overlapping mixed clumps (pink / purple / green) on reef rock.
   const clusters: [string, number][] = [['coral-cluster-01', 101], ['coral-cluster-02', 202], ['coral-cluster-03', 303]];
   for (const [name, seed] of clusters) {
@@ -716,5 +729,31 @@ function structure(): FrameSpec[] {
 
 /** All props at the office scale. */
 export function buildPropFrames(): FrameSpec[] {
-  return [...deskFrames(1), ...furniture(), ...plants(), ...structure()];
+  return [...deskFrames(1), ...furniture(), ...plants(), ...structure(), lanternFrame()];
+}
+
+// ---------- hand-authored pixel matrices (pass 6b) ----------
+
+/**
+ * Floor lantern drawn from a hand-designed pixel matrix (not primitives): an iron post on a round foot with a
+ * warm glass lantern on top. It is the visible source of a warm floor light pool.
+ * Legend: o outline, d dark iron, m iron, l lit iron, g glass glow, G hot core, w white glint, b brass.
+ */
+const LANTERN = [
+  '....ooo....', '...obbbo...', '..oolllloo.', '.olGGGGGlo.', '.ogGwGGGgo.', '.ogGGGGGgo.', '.ogGGGGGgo.',
+  '.oggGGGggo.', '..oobbboo..', '....omo....', '....omo....', '....omo....', '....omo....', '....omo....',
+  '....omo....', '....omo....', '....olo....', '...oomoo...', '..oodmddo..', '.ooddddddo.', '..ooooooo..',
+];
+
+function fromMatrix(rows: string[], map: Record<string, number>): PixelCanvas {
+  const pc = new PixelCanvas(rows[0].length, rows.length);
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { const col = map[ch]; if (col) pc.set(x, y, col); }));
+  return pc;
+}
+
+export function lanternFrame(): FrameSpec {
+  const pc = fromMatrix(LANTERN, {
+    o: c('n0'), d: c('n1'), m: c('n2'), l: c('n3'), b: c('d3'), g: c('l1'), G: c('l0'), w: c('n6'),
+  });
+  return { name: 'floor-lantern', pc, pivot: [5, LANTERN.length - 2] };
 }

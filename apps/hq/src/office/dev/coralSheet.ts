@@ -4,10 +4,10 @@
 import { P } from '../palette';
 import { PixelCanvas, rgba } from '../assets/pixel';
 import { drawText } from '../assets/font';
-import { branchCoral, coralClump, kelp, lobeBush, RAMPS, reefRock, tubes } from '../assets/corals';
+import { anemone, brainCoral, branchCoral, kelp, lobeBush, RAMPS, reefGroup, rock, seaFan, tubes } from '../assets/corals';
 
 export function buildCoralSheet(): PixelCanvas {
-  const W = 560, H = 420;
+  const W = 560, H = 520;
   const pc = new PixelCanvas(W, H);
   const bgA = rgba(P.f1), bgB = rgba(P.f3);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) pc.px[y * W + x] = ((x >> 4) + (y >> 4)) & 1 ? bgA : bgB;
@@ -35,15 +35,19 @@ export function buildCoralSheet(): PixelCanvas {
   label('KELP', 30, 205);
   tubes(pc, 190, 200, 3, RAMPS.orange, 3); tubes(pc, 220, 200, 3, RAMPS.teal, 4);
   label('TUBES', 180, 205);
-  reefRock(pc, 280, 196, 18, 8);
+  rock(pc, 280, 200, 36, 9, 5);
   label('ROCK', 268, 205);
-  // row 3: mixed clumps at scale 1, 1.5, 2
-  x = 60;
-  for (const s of [1, 1.5, 2]) {
-    reefRock(pc, x, 400, 16 * s, 5 * s);
-    coralClump(pc, x, 396, s, Math.round(x * 3));
-    x += 70 + 60 * s;
+  brainCoral(pc, 350, 200, 10, RAMPS.purple, 3); brainCoral(pc, 385, 200, 7, RAMPS.periwinkle, 9);
+  label('BRAIN', 345, 205);
+  seaFan(pc, 430, 200, 1, RAMPS.magenta, 4, -0.2); seaFan(pc, 465, 200, 0.8, RAMPS.orange, 6, 0.25);
+  label('FAN', 435, 205);
+  anemone(pc, 510, 200, 1, RAMPS.pink, 2); anemone(pc, 540, 200, 0.8, RAMPS.orange, 8);
+  label('ANEMONE', 500, 205);
+  // rows 3-4: organic reef groups, every seed differs
+  for (let i = 0; i < 8; i++) {
+    const gx = 70 + (i % 4) * 130, gy = i < 4 ? 340 : 480;
+    reefGroup(pc, gx, gy, i % 3 === 0 ? 1.5 : 1, 1000 + i * 77);
   }
-  label('CLUMPS X1 X1.5 X2', 4, 410);
+  label('REEF GROUPS (UNIQUE SEEDS)', 4, 505);
   return pc;
 }

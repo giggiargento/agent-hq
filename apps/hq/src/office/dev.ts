@@ -2,7 +2,8 @@
 // agents and buttons to change modes/states. Open /office-dev.html with the Vite dev server.
 
 import '@fontsource/pixelify-sans';
-import { mountOffice } from './index';
+import { mountOffice, mountOfficeWith } from './index';
+import { SLICE } from './world/layout';
 import type { AgentState, OfficeAgent, OfficeMode } from './contract';
 import { buildWhaleSheet, upscale } from './dev/whaleSheet';
 import { buildCoralSheet } from './dev/coralSheet';
@@ -23,7 +24,9 @@ if (params.get('view') === 'whales' || params.get('view') === 'corals') {
 
 const el = document.getElementById('office')!;
 const log = document.getElementById('log')!;
-const office = mountOffice(el, {
+// `?view=slice`: the art vertical slice (one corner at full quality) instead of the whole office
+const mount = params.get('view') === 'slice' ? (c: HTMLElement, o: Parameters<typeof mountOffice>[1]) => mountOfficeWith(c, o, SLICE) : mountOffice;
+const office = mount(el, {
   onSelectAgent: (id) => { selected = id; office.setSelected(id); log.textContent = `selected: ${id}`; },
   onOpen: (t) => { log.textContent = `open: ${t}`; },
 });
@@ -38,7 +41,7 @@ const agents: OfficeAgent[] = [
   { id: 'prodops', name: 'ProdOps', state: 'waiting', detail: 'Linear:list_issues', enabled: true, pendingApprovals: 0, avatar: { body: 'coral', head: 'none', eyes: 'goggles', fin: 'none' }, color: '#5DBB63' },
   { id: 'qa', name: 'QA', state: 'error', detail: 'Google_Calendar:list_events', enabled: true, pendingApprovals: 0, avatar: { body: 'blue', head: 'cap', eyes: 'glasses', fin: 'book' }, color: '#F27A2E' },
 ];
-office.setAgents(agents);
+office.setAgents(params.get('view') === 'slice' ? agents.slice(1, 2) : agents); // the slice shows one whale working
 (window as unknown as { office: unknown; agents: unknown }).office = office;
 (window as unknown as { agents: unknown }).agents = agents;
 
@@ -51,6 +54,13 @@ for (const m of ['working', 'sandbox', 'rest', 'stopped'] as OfficeMode[]) btn(m
 btn('replay', (b) => { replay = !replay; b.classList.toggle('on', replay); office.setMode(mode, { replay }); });
 btn('sprite lab', (b) => { const on = !b.classList.contains('on'); b.classList.toggle('on', on); office.showSpriteLab(on); });
 btn('reduced motion', (b) => { const on = !b.classList.contains('on'); b.classList.toggle('on', on); office.setReducedMotion(on); });
+// optional debug view (pivots, footprints, supports, collisions): `?debug=1`, the button or the G key
+const officeScene = () => (office as unknown as { __game: { scene: { scenes: { setDebug?: (on: boolean) => void }[] } } }).__game.scene.scenes[0];
+let debugOn = params.get('debug') === '1';
+const applyDebug = () => officeScene()?.setDebug?.(debugOn);
+if (debugOn) setTimeout(applyDebug, 1500);
+btn('debug view', (b) => { debugOn = !debugOn; b.classList.toggle('on', debugOn); applyDebug(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'g' || e.key === 'G') { debugOn = !debugOn; applyDebug(); } });
 btn('zoom 1', () => office.setZoom(1)); btn('zoom 2', () => office.setZoom(2)); btn('zoom 3', () => office.setZoom(3));
 
 const sel = document.createElement('select');
