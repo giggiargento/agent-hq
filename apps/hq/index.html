@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Whalemate Agent HQ</title>
     <link rel="icon" href="/favicon.svg" />
-    <script>window.__AGENTCORE_TOKEN__ = '__AGENTCORE_TOKEN__';</script>
+    <!-- The server replaces the first occurrence of the placeholder, so the property name must not contain it literally. -->
+    <script>window['__AGENTCORE' + '_TOKEN__'] = '__AGENTCORE_TOKEN__';</script>
   </head>
   <body>
     <div id="root"></div>
