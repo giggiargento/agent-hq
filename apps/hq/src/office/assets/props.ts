@@ -7,6 +7,7 @@ import { P } from '../palette';
 import { PixelCanvas, dither, rgba, rng } from './pixel';
 import { Iso, propCanvas } from './isoPaint';
 import { drawText, measure } from './font';
+import { branchCoral, coralClump, kelp, lobeBush, RAMPS, reefRock, tubes, type CoralRamp } from './corals';
 import type { FrameSpec } from './atlas';
 
 const c = (k: keyof typeof P) => rgba(P[k]);
@@ -197,6 +198,15 @@ export function deskFrames(k: number): FrameSpec[] {
     pc.set(Math.round(cx + 1 * k), Math.round(cy - 0.5 * k), c('n0'));
     pc.set(Math.round(cx + 2.2 * k), Math.round(cy + 0.6 * k), c('c1'));
   }, c('o3')));
+
+  // small potted coral for desks (concept: corals live in pots indoors)
+  out.push(prop('deco-coral', 1, 1, 46, k, (iso, pc) => {
+    const zt = DESK_Z;
+    iso.box(0.52, 0.22, 0.74, 0.44, zt, zt + 5, c('d2'), c('d2'), c('d1'), c('d3'));
+    iso.top(0.54, 0.24, 0.72, 0.42, zt + 5, c('d0'));
+    const cx = iso.sx(0.63, 0.33), cy = iso.sy(0.63, 0.33, zt + 5);
+    branchCoral(pc, cx, cy, 0.55 * k, RAMPS.pink, 23);
+  }, c('o1')));
 
   out.push(prop('deco-mug', 1, 1, 34, k, (iso) => {
     const zt = DESK_Z;
@@ -526,48 +536,6 @@ function furniture(): FrameSpec[] {
 
 // ---------- plants ----------
 
-function coral(pc: PixelCanvas, x: number, y: number, seed: number, cols: [number, number, number], scale = 1): void {
-  const r = rng(seed);
-  const branch = (bx: number, by: number, ang: number, len: number, th: number, depth: number) => {
-    const steps = Math.ceil(len);
-    let cx = bx, cy = by;
-    for (let i = 0; i < steps; i++) {
-      cx += Math.cos(ang); cy += Math.sin(ang);
-      ang += (r() - 0.5) * 0.25;
-      pc.ellipse(cx, cy, th, th, cols[0]);
-    }
-    if (depth > 0) {
-      const n = 2 + (r() < 0.4 ? 1 : 0);
-      for (let i = 0; i < n; i++) branch(cx, cy, ang + (r() - 0.5) * 1.3, len * (0.6 + r() * 0.2), Math.max(1, th * 0.8), depth - 1);
-    } else pc.ellipse(cx, cy, th + 0.6, th + 0.6, cols[1]);
-  };
-  for (let i = 0; i < 3; i++) branch(x + (i - 1) * 3 * scale, y, -Math.PI / 2 + (i - 1) * 0.5, 9 * scale, 1.6 * scale, 2);
-}
-
-/** Brain coral mound: shaded dome with meandering grooves. */
-function mound(pc: PixelCanvas, x: number, y: number, rx: number, ry: number, cols: [number, number, number], seed: number): void {
-  pc.shade(x - rx - 1, y - ry * 2 - 1, x + rx + 1, y + 1, (px, py) => {
-    const a = (px + 0.5 - x) / rx, b = (py + 0.5 - y) / (ry * 2);
-    if (b > 0 || a * a + b * b > 1) return 0;
-    const groove = Math.abs(Math.sin(a * 7 + Math.sin(b * 9 + seed) * 1.4)) < 0.22;
-    const lit = a < -0.25 || b < -0.75;
-    return groove ? cols[2] : lit ? cols[1] : cols[0];
-  });
-}
-
-/** Cluster of tube corals with lighter rims. */
-function tubes(pc: PixelCanvas, x: number, y: number, n: number, seed: number, cols: [number, number, number]): void {
-  const r = rng(seed);
-  for (let i = 0; i < n; i++) {
-    const bx = Math.round(x + (i - (n - 1) / 2) * 4 + (r() - 0.5) * 2), h = 8 + Math.floor(r() * 14), w = 2 + (r() < 0.5 ? 1 : 0);
-    pc.rect(bx, y - h, w, h, cols[0]);
-    pc.rect(bx, y - h, 1, h, cols[1]);
-    pc.rect(bx + w - 1, y - h + 2, 1, h - 2, cols[2]);
-    pc.hline(bx - 1, bx + w, y - h, cols[1]);
-    pc.set(bx + Math.floor(w / 2), y - h + 1, cols[2]);
-  }
-}
-
 /** Lights the left edges and shades the right edges of a silhouette (light from the top-left). */
 function rimLight(pc: PixelCanvas, main: number, hi: number, lo: number): void {
   const src = pc.px.slice();
@@ -584,141 +552,77 @@ function rimLight(pc: PixelCanvas, main: number, hi: number, lo: number): void {
   }
 }
 
-function seaweed(pc: PixelCanvas, x: number, y: number, seed: number, frame: number, cols: [number, number, number], strands = 4, height = 46, pods = false): void {
-  const r = rng(seed);
-  for (let s = 0; s < strands; s++) {
-    const bx = x + (s - (strands - 1) / 2) * 4 + (r() - 0.5) * 2;
-    const h = height * (0.6 + r() * 0.4), ph = r() * 6, amp = 2 + r() * 2.5;
-    let px = bx;
-    for (let t = 0; t <= h; t++) {
-      const k = t / h;
-      const sx = bx + Math.sin(t * 0.18 + ph + (frame * Math.PI) / 2) * amp * k;
-      const w = 2.2 * (1 - k * 0.7);
-      pc.ellipse(sx, y - t, w, 0.8, cols[0]);
-      if (pods && t > 8 && Math.floor(t) % 9 === 0) pc.ellipse(sx + (s % 2 ? 2.5 : -2.5), y - t, 1.4, 1.4, rgba(P.l1));
-      px = sx;
-    }
-    void px;
-  }
-  rimLight(pc, cols[0], cols[1], cols[2]);
-}
-
 function plants(): FrameSpec[] {
   const out: FrameSpec[] = [];
-  const corals: [string, [number, number, number], number][] = [
-    ['plant-coral-01', [c('c0'), c('c2'), c('v2')], 3],
-    ['plant-coral-02', [c('v3'), c('c0'), c('v2')], 8],
-    ['plant-coral-03', [c('w2'), c('w3'), c('w1')], 13],
-  ];
-  for (const [name, cols, seed] of corals) {
-    out.push(prop(name, 1, 1, 50, 1, (iso, pc) => {
+  // Small wall-hugging coral clumps (concept style, seated on a little reef rock, no hex bases).
+  const smallClumps: [string, number, number][] = [['plant-coral-01', 3, 0.62], ['plant-coral-02', 8, 0.7], ['plant-coral-03', 13, 0.66], ['plant-coral-04', 21, 0.74]];
+  for (const [name, seed, s] of smallClumps) {
+    out.push(prop(name, 1, 1, 64, 1, (iso, pc) => {
       const x = iso.sx(0.5, 0.5), y = iso.sy(0.5, 0.5);
-      coral(pc, x, y - 5, seed, cols);
-      rimLight(pc, cols[0], cols[1], cols[2]);
-      pc.ellipse(x, y - 3, 9, 4.5, (px) => (px < x - 2 ? c('n3') : c('n2')));
-    }, c('v0')));
+      reefRock(pc, x, y - 3, 12, 4.5);
+      coralClump(pc, x, y - 4, s, seed * 17);
+    }));
   }
-  out.push(prop('plant-coral-04', 1, 1, 50, 1, (iso, pc) => {
-    // sea fan: lattice inside a half ellipse
-    const x = iso.sx(0.5, 0.5), y = iso.sy(0.5, 0.5) - 5;
-    pc.shade(0, 0, pc.w, pc.h, (px, py) => {
-      const dx = (px + 0.5 - x) / 16, dy = (y - (py + 0.5)) / 32;
-      if (dy < 0 || dx * dx + dy * dy > 1) return 0;
-      const lattice = Math.abs(Math.sin((px + py) * 0.9)) < 0.3 || Math.abs(Math.sin((px - py) * 0.9)) < 0.3;
-      const rimv = dx * dx + dy * dy > 0.82;
-      return rimv ? c('l1') : lattice ? (dx < 0 ? c('l1') : c('l2')) : 0;
-    });
-    pc.vline(Math.round(x), y - 14, y, c('l2'));
-    pc.ellipse(x, y + 2, 8, 4, (px) => (px < x - 2 ? c('n3') : c('n2')));
-  }, c('d0')));
 
-  const weeds: [string, [number, number, number], number, boolean][] = [
-    ['plant-seaweed-01', [c('g1'), c('w3'), c('g0')], 4, false],
-    ['plant-seaweed-02', [c('w2'), c('w3'), c('w1')], 5, true],
-    ['plant-seaweed-03', [c('g1'), c('l0'), c('g0')], 3, true],
+  // Animated kelp / seaweed (4 sway frames): segmented stems with leaf blades and glowing tips.
+  const weeds: [string, CoralRamp, number, boolean][] = [
+    ['plant-seaweed-01', RAMPS.green, 4, true],
+    ['plant-seaweed-02', RAMPS.teal, 5, true],
+    ['plant-seaweed-03', RAMPS.green, 3, false],
   ];
-  for (const [name, cols, strands, pods] of weeds) {
+  for (const [name, ramp, seed, tips] of weeds) {
     for (let f = 0; f < 4; f++) {
-      out.push(prop(`${name}/${f}`, 1, 1, 62, 1, (iso, pc) => {
+      out.push(prop(`${name}/${f}`, 1, 1, 72, 1, (iso, pc) => {
         const x = iso.sx(0.5, 0.5), y = iso.sy(0.5, 0.5);
-        seaweed(pc, x, y - 4, name.length * 13 + strands, f, cols, strands, 50, pods);
-        pc.ellipse(x, y - 3, 8, 4, (px) => (px < x - 2 ? c('n3') : c('n2')));
-      }, c('o1')));
+        reefRock(pc, x, y - 3, 10, 4);
+        kelp(pc, x, y - 4, 52, ramp, seed * 31, f, tips);
+        lobeBush(pc, x + 6, y - 2, 0.45, seed % 2 ? RAMPS.purple : RAMPS.pink, seed * 7);
+      }));
     }
   }
 
-  const pot = (name: string, ceramic: boolean) => prop(name, 1, 1, 46, 1, (iso, pc) => {
+  // Potted plants: wooden pot with a green leafy plant / ceramic pot with a coral (concept sill & shelves).
+  const pot = (name: string, ceramic: boolean) => prop(name, 1, 1, 50, 1, (iso, pc) => {
     if (ceramic) iso.box(0.3, 0.3, 0.7, 0.7, 0, 12, c('n4'), c('n4'), c('n3'), c('n5'));
     else iso.box(0.3, 0.3, 0.7, 0.7, 0, 12, c('d2'), c('d2'), c('d1'), c('d3'));
     if (ceramic) iso.faceV(0.7, 0.3, 0.7, 6, 8, c('w2'));
     iso.top(0.33, 0.33, 0.67, 0.67, 12, c('d0'));
     const cx = iso.sx(0.5, 0.5), cy = iso.sy(0.5, 0.5, 12);
-    const r = rng(ceramic ? 5 : 9);
-    if (ceramic) {
-      for (let i = 0; i < 6; i++) {
-        const bx = cx + (i - 2.5) * 2.2, h = 14 + r() * 12;
-        for (let t = 0; t < h; t++) pc.ellipse(bx + Math.sin(t * 0.08 + i) * 2, cy - t, 1.4 * (1 - t / h) + 0.5, 0.6, c('g1'));
-      }
-    } else {
-      for (let i = 0; i < 9; i++) {
-        const a = -Math.PI / 2 + (r() - 0.5) * 2.6, L = 8 + r() * 9;
-        const ex = cx + Math.cos(a) * L, ey = cy - 4 + Math.sin(a) * L * 0.8;
-        pc.line(cx, cy, ex, ey, c('g0'));
-        pc.ellipse(ex, ey, 4, 2.4, c('g1'));
-      }
-    }
-    rimLight(pc, c('g1'), c('w3'), c('g0'));
+    if (ceramic) branchCoral(pc, cx, cy, 0.85, RAMPS.pink, 5);
+    else { kelp(pc, cx - 2, cy, 22, RAMPS.green, 9, 0, true); lobeBush(pc, cx + 3, cy - 1, 0.4, RAMPS.green, 4); }
   }, c('o1'));
   out.push(pot('pot-plant-01', false));
   out.push(pot('pot-plant-02', true));
+  // Potted corals (wooden pot) for window sills, shelves and desk corners.
+  for (const [name, ramp, bush] of [['pot-coral-01', RAMPS.pink, false], ['pot-coral-02', RAMPS.purple, true]] as const) {
+    out.push(prop(name, 1, 1, 50, 1, (iso, pc) => {
+      iso.box(0.3, 0.3, 0.7, 0.7, 0, 10, c('d2'), c('d2'), c('d1'), c('d3'));
+      iso.top(0.33, 0.33, 0.67, 0.67, 10, c('d0'));
+      const cx = iso.sx(0.5, 0.5), cy = iso.sy(0.5, 0.5, 10);
+      if (bush) lobeBush(pc, cx, cy, 0.62, ramp, 11, true);
+      else branchCoral(pc, cx, cy, 0.9, ramp, 17);
+    }, c('o1')));
+  }
 
-  // Big outside coral clusters (3x3 footprint) framing the diorama: lush purple / pink / teal reefs.
+  // Big framing clusters (3x3 footprint): dense, overlapping mixed clumps (pink / purple / green) on reef rock.
   const clusters: [string, number][] = [['coral-cluster-01', 101], ['coral-cluster-02', 202], ['coral-cluster-03', 303]];
   for (const [name, seed] of clusters) {
-    out.push(prop(name, 3, 3, 160, 1, (iso, pc) => {
+    out.push(prop(name, 3, 3, 170, 1, (iso, pc) => {
       const r = rng(seed);
       const x = iso.sx(1.5, 1.5), y = iso.sy(1.5, 1.5);
-      // rocks
-      // solid, shaded reef rocks (opaque, deep Whalemate blues with a lit top-left), seated on the seabed
-      const rocks = new PixelCanvas(pc.w, pc.h);
-      for (let i = 0; i < 6; i++) {
-        const rx0 = x + (r() - 0.5) * 80, ry0 = y - 4 - r() * 12, rrx = 14 + r() * 12, rry = 8 + r() * 6;
-        rocks.shade(rx0 - rrx - 1, ry0 - rry - 1, rx0 + rrx + 1, ry0 + rry * 0.6, (px, py) => {
-          const a = (px + 0.5 - rx0) / rrx, b = (py + 0.5 - ry0) / rry;
-          if (a * a + b * b > 1 || b > 0.55) return 0;
-          const I = -a * 0.5 - b * 0.7 + Math.sqrt(Math.max(0, 1 - a * a - b * b)) * 0.5;
-          return I > 0.62 ? c('o4') : I > 0.25 ? c('o3') : I > -0.05 ? c('o2') : c('o1');
-        });
-      }
-      rocks.outline(c('o0'));
-      const sets: [number, number, number][] = [[c('c0'), c('c2'), c('v2')], [c('v3'), c('c0'), c('v2')], [c('w2'), c('w3'), c('w1')]];
-      const weed = new PixelCanvas(pc.w, pc.h);
-      seaweed(weed, x - 30 + r() * 10, y - 8, seed, 0, [c('g1'), c('w3'), c('g0')], 5, 100 + r() * 40, seed % 2 === 0);
-      seaweed(weed, x + 26 + r() * 10, y - 6, seed + 1, 1, [c('w2'), c('w3'), c('w1')], 4, 80 + r() * 30, true);
-      seaweed(weed, x - 2, y - 14, seed + 2, 2, [c('v3'), c('c2'), c('v2')], 3, 60 + r() * 30, false);
-      pc.blit(weed, 0, 0);
-      // tube corals and brain-coral mounds at the back of the cluster
-      const tl = new PixelCanvas(pc.w, pc.h);
-      tubes(tl, x - 10 + r() * 20, y - 12, 5 + Math.floor(r() * 3), seed + 5, seed % 2 ? [c('v2'), c('v3'), c('v1')] : [c('c0'), c('c2'), c('v2')]);
-      tubes(tl, x + 34, y - 6, 3, seed + 6, [c('w1'), c('w3'), c('w0')]);
-      pc.blit(tl, 0, 0);
-      for (let i = 0; i < 10; i++) {
-        const set = sets[i % sets.length];
-        const layer = new PixelCanvas(pc.w, pc.h);
-        coral(layer, x + (r() - 0.5) * 90, y - 6 - r() * 14, seed + i * 7, set, 1.6 + r() * 0.8);
-        rimLight(layer, set[0], set[1], set[2]);
-        pc.blit(layer, 0, 0);
-      }
-      pc.blit(rocks, 0, 0);
-      mound(pc, x - 30 + r() * 12, y - 2, 12 + r() * 4, 6 + r() * 2, [c('c0'), c('c2'), c('v2')], seed);
-      mound(pc, x + 20 + r() * 10, y + 2, 10 + r() * 3, 5, [c('v2'), c('v3'), c('v1')], seed + 1);
-      mound(pc, x - 4, y + 6, 8, 4, [c('w2'), c('w3'), c('w1')], seed + 2);
-      // glowing anemone tips (warm points against the blues)
-      for (let i = 0; i < 12; i++) {
-        const ax = Math.round(x + (r() - 0.5) * 90), ay = Math.round(y - 4 - r() * 8);
-        pc.set(ax, ay, c('l0')); pc.set(ax, ay + 1, c('l1'));
-      }
-    }, c('o0')));
+      reefRock(pc, x - 26, y - 4, 26, 9);
+      reefRock(pc, x + 22, y - 2, 24, 8);
+      reefRock(pc, x - 2, y + 4, 22, 7);
+      kelp(pc, x - 38, y - 10, 92 + r() * 20, RAMPS.green, seed + 1, 0, true);
+      kelp(pc, x + 40, y - 8, 76 + r() * 20, RAMPS.teal, seed + 2, 1, true);
+      coralClump(pc, x - 22, y - 8, 1.6, seed + 3);
+      coralClump(pc, x + 20, y - 6, 1.4, seed + 4);
+      branchCoral(pc, x, y - 6, 1.7, r() < 0.5 ? RAMPS.pink : RAMPS.magenta, seed + 5);
+      lobeBush(pc, x - 34, y + 2, 1.1, RAMPS.violet, seed + 6, true);
+      lobeBush(pc, x + 34, y + 3, 1.0, RAMPS.purple, seed + 7);
+      lobeBush(pc, x + 4, y + 6, 0.9, RAMPS.periwinkle, seed + 8);
+      tubes(pc, x - 8, y + 6, 3, RAMPS.teal, seed + 9);
+    }));
   }
   return out;
 }

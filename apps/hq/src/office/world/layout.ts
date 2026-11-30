@@ -77,10 +77,10 @@ const pods = [
   // three organic groups of desks pushed together in pairs, each desk cluttered and warm (books, a lamp or
   // a candle jar, a plant, a mug), clear walkways between the groups
   deskPod('desk-1', 5, 6, ['deco-books', 'deco-candle', 'deco-mug'], { left: ['deco-papers'] }),
-  deskPod('desk-2', 7, 6, ['deco-plant', 'deco-lamp', 'deco-mug'], { left: ['deco-plush'] }),
+  deskPod('desk-2', 7, 6, ['deco-coral', 'deco-lamp', 'deco-mug'], { left: ['deco-plush'] }),
   deskPod('desk-3', 10, 5, ['deco-books', 'deco-candle', 'deco-plush'], { left: ['deco-papers'] }),
   deskPod('desk-4', 12, 5, ['deco-succulent', 'deco-lamp', 'deco-mug'], { left: ['deco-papers'] }),
-  deskPod('desk-5', 5, 10, ['deco-plant', 'deco-candle', 'deco-mug'], { left: ['deco-papers'] }),
+  deskPod('desk-5', 5, 10, ['deco-coral', 'deco-candle', 'deco-mug'], { left: ['deco-papers'] }),
   deskPod('desk-6', 7, 10, ['deco-books', 'deco-lamp', 'deco-plush'], { left: ['deco-mug'] }),
   deskPod('desk-7', 11, 8, ['deco-fishbowl', 'deco-candle', 'deco-mug'], { left: ['deco-papers'] }),
 ];
@@ -92,12 +92,11 @@ const opsPod = deskPod('desk-ops', 6, 2, ['deco-books', 'deco-lamp', 'deco-mug']
 const deskGroupDecor: PropPlacement[] = [
   { sprite: 'pot-plant-02', gx: 4, gy: 6 },
   { sprite: 'deco-books', gx: 9, gy: 6, z: -19, blocks: false, depthBias: 1 },
-  { sprite: 'plant-coral-02', gx: 9, gy: 5 },
+  { sprite: 'pot-coral-02', gx: 9, gy: 5 },
   { sprite: 'deco-books', gx: 14, gy: 5, z: -19, blocks: false, depthBias: 1 },
   { sprite: 'pot-plant-01', gx: 4, gy: 10 },
   { sprite: 'deco-books', gx: 9, gy: 10, z: -19, blocks: false, depthBias: 1 },
-  { sprite: 'plant-coral-03', gx: 15, gy: 8 },
-  { sprite: 'plant-coral-01', gx: 8, gy: 2 },
+  { sprite: 'pot-plant-01', gx: 15, gy: 8 },
   candle(4, 7), candle(15, 5), candle(10, 10),
 ];
 
@@ -147,8 +146,8 @@ export const OFFICE: OfficeLayout = {
         { sprite: 'plant-seaweed-03', gx: 17, gy: 0, anim: { frames: ['plant-seaweed-03/0', 'plant-seaweed-03/1', 'plant-seaweed-03/2', 'plant-seaweed-03/3'], fps: 3 } },
         { sprite: 'plant-coral-04', gx: 17, gy: 1 },
         // potted corals and a candle on the window sill
-        { sprite: 'pot-plant-01', gx: 10, gy: 0, z: 24, blocks: false, depthBias: -8 },
-        { sprite: 'plant-coral-02', gx: 13, gy: 0, z: 24, blocks: false, depthBias: -8 },
+        { sprite: 'pot-coral-01', gx: 10, gy: 0, z: 24, blocks: false, depthBias: -8 },
+        { sprite: 'pot-coral-02', gx: 13, gy: 0, z: 24, blocks: false, depthBias: -8 },
         { sprite: 'deco-candle', gx: 16, gy: 0, z: 6, blocks: false, depthBias: -8 },
       ],
       spots: [],
@@ -200,7 +199,7 @@ export const OFFICE: OfficeLayout = {
         { sprite: 'lounge-table', gx: 2, gy: 11 },
         { sprite: 'deco-candle', gx: 2, gy: 11, z: -9, blocks: false, depthBias: 2 },
         candle(0, 11), candle(5, 13),
-        { sprite: 'plant-coral-01', gx: 5, gy: 11 },
+        { sprite: 'pot-coral-01', gx: 5, gy: 11 },
       ],
       spots: [
         { id: 'rest-1', kind: 'rest_spot', gx: 1, gy: 12, face: 'se', lift: 5 },

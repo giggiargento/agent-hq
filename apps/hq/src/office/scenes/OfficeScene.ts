@@ -185,11 +185,23 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   /** Foreground framing fixed to the screen edges: lush corals / seaweed in the corners, softly darker. */
   private buildFrame(): void {
     this.frameLayer = this.add.layer().setDepth(6.5);
-    const add = (frame: string, sx: number, sy: number, flip = false) => {
-      const img = this.add.image(0, 0, 'props', frame).setScrollFactor(0).setOrigin(0.5, 1).setTint(0x9aa8d8).setFlipX(flip);
+    // k = integer on-screen scale; hang = hanging from the top edge (flipped vertically)
+    const add = (frame: string, sx: number, sy: number, k: number, flip = false, hang = false) => {
+      const img = this.add.image(0, 0, 'props', frame).setScrollFactor(0).setOrigin(0.5, hang ? 0 : 1).setTint(0xe8ecff).setFlipX(flip).setFlipY(hang);
+      img.setData('k', k);
       this.frameLayer.add(img);
       this.frameImgs.push({ img, sx, sy, dy: 0 });
     };
+    // dense, overlapping coral masses framing the screen edges (concept): left column, top-left hanging,
+    // right edge and both bottom corners; nothing reaches the walkways in the middle
+    add('plant-seaweed-01/1', 0.012, 0.5, 2);
+    add('coral-cluster-03', 0.0, 0.8, 2);
+    add('coral-cluster-02', 0.01, 1.08, 2);
+    add('plant-seaweed-02/2', 0.99, 0.56, 2, true);
+    add('plant-coral-04', 0.99, 0.82, 2, true);
+    add('coral-cluster-01', 0.99, 1.08, 2, true);
+    add('plant-coral-01', 0.2, 1.06, 2);
+    add('plant-coral-03', 0.8, 1.06, 2, true);
     // warm bulbs hanging from the top edge (only a short cord, a bulb and its glow)
     if (!this.textures.exists('hang-bulb')) {
       const pc = new PixelCanvas(7, 34);
@@ -205,19 +217,13 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
       this.frameLayer.add([glow, bulb]);
       this.frameImgs.push({ img: bulb, sx, sy: 0, dy: -len * 2 }, { img: glow, sx, sy: 0, dy: 60 - len * 2 });
     }
-    add('coral-cluster-02', 0.04, 1.08);
-    add('coral-cluster-01', 0.97, 1.08, true);
-    add('plant-seaweed-02/1', 0.012, 0.62);
-    add('plant-seaweed-01/2', 0.99, 0.66, true);
-    add('plant-coral-04', 0.2, 1.04);
-    add('plant-coral-02', 0.8, 1.04, true);
   }
 
   /** Re-anchors the screen-fixed framing after zoom / resize (scrollFactor-0 objects still scale with zoom). */
   private layoutFrame(): void {
     const cam = this.cameras.main, w = cam.width, h = cam.height, z = cam.zoom;
     // constant on-screen size (as at 2x) so the framing never covers more of the room when zooming in
-    for (const f of this.frameImgs) f.img.setScale((f.img.texture.key === 'glow' ? 1 : 2) / z).setPosition(w / 2 + (f.sx * w - w / 2) / z, h / 2 + (f.sy * h + f.dy - h / 2) / z);
+    for (const f of this.frameImgs) f.img.setScale((f.img.texture.key === 'glow' ? 1 : (f.img.getData('k') as number | undefined) ?? 2) / z).setPosition(w / 2 + (f.sx * w - w / 2) / z, h / 2 + (f.sy * h + f.dy - h / 2) / z);
   }
 
   private readonly labelOrder: Whale[] = [];
