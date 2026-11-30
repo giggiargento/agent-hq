@@ -68,7 +68,7 @@ export function DecisionCard({ d, instance, act, compact }: { d: Decision; insta
       ) : (
         <div className="small dim" style={{ marginTop: 6 }}>
           {d.status === 'approved' ? '✓ aprobada' : d.status === 'rejected' ? '✗ rechazada' : d.status}
-          {d.applyStatus === 'pending_manual' && ' · aplicación manual pendiente (no se escribe en sistemas externos)'}
+          {d.applyStatus === 'pending_manual' && ' · se aplica en Linear en unos minutos'}{d.applyStatus === 'pending' && ' · aplicándose…'}{d.applyStatus === 'applied' && ' · ✓ aplicada en Linear'}{d.applyStatus === 'apply_failed' && ' · ✗ no se pudo aplicar, reintento manual con Copiar'}
           {d.resolution?.choice && ` · ${d.resolution.choice}`}{d.resolution?.note && ` · “${d.resolution.note}”`}
         </div>
       )}

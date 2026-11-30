@@ -237,11 +237,14 @@ export class Core {
   async applyApproved() {
     if (!this.W.runtime.applyEnabled || this.isStopped()) return [];
     const out = [];
-    for (const d of this.store.listDecisions({ status: 'approved', limit: 20 }).filter((x) => x.proposedAction && x.applyStatus === 'pending')) {
+    for (const d of this.store.listDecisions({ status: 'approved', limit: 20 }).filter((x) => x.proposedAction && ['pending', 'pending_manual'].includes(x.applyStatus))) {
       const agent = this.agent(d.agentId);
       const lv = resolveLevel({ policy: this.ws.policy, agent, actionClass: d.actionClass, store: this.store });
       if (lv.level === 'A4' && d.resolution?.by !== 'human') { this.store.setApplyStatus(d.id, 'refused_A4'); continue; }
-      const args = d.resolution?.editedArgs || d.proposedAction.args;
+      const args = { ...(d.resolution?.editedArgs || d.proposedAction.args) };
+      // Giggi's approval note travels with what gets written (e.g. appended to the ticket description).
+      const note = String(d.resolution?.note || '').trim();
+      if (note) { const f = ['description', 'body'].find((k) => typeof args[k] === 'string') || 'description'; args[f] = `${args[f] ? args[f] + '\n\n' : ''}## Nota de Giggi (al aprobar)\n${note}`; }
       const claude = findClaude(this.ws.runtime.claudeBin);
       const settingsPath = writeRunSettings({ outDir: join(this.ws.runtime.dataDir, 'runs'), name: `apply-${d.id}`, deny: [] });
       const runId = this.store.startRun({ taskId: d.taskId, agentId: `applier:${d.agentId}`, kind: 'applier', model: 'haiku' });

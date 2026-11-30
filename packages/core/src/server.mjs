@@ -127,6 +127,8 @@ export function startServer(cores, { port, onShutdown } = {}) {
         real.store.setFlag('linear.lastAttempt', { at: new Date().toISOString() });
         return background('real', 'linear-sync', async () => { const r = await syncLinearTickets(real, knowledgeOf(real)); real.log('[auto linear-sync] ' + JSON.stringify(r)); });
       }
+      if (real.W.runtime.applyEnabled && real.store.listDecisions({ status: 'approved', limit: 20 }).some((d) => d.proposedAction && ['pending', 'pending_manual'].includes(d.applyStatus)))
+        return background('real', 'apply', async () => { const r = await real.applyApproved(); real.log('[auto apply] ' + JSON.stringify(r)); });
       const u = untranslated(real);
       if (u.decisions.length || u.tasks.length) background('real', 'plain-translate', async () => { const r = await translatePlain(real); real.log('[auto plain] ' + JSON.stringify(r)); });
     } catch (e) { real.log('[auto] ' + e.message); }
@@ -233,7 +235,11 @@ export function startServer(cores, { port, onShutdown } = {}) {
       }
       if ((m = p.match(/^\/api\/decisions\/([\w-]+)\/resolve$/))) {
         if (!['approved', 'rejected', 'edited'].includes(body.status)) return json(res, 400, { error: 'status must be approved|rejected|edited' });
-        return json(res, 200, core.resolveDecision(m[1], body));
+        const d = core.resolveDecision(m[1], body);
+        // Apply what Giggi just approved right away (one isolated run, only that tool). Not in Rest / kill switch.
+        if (inst === 'real' && body.status === 'approved' && d.proposedAction && real.W.runtime.applyEnabled && mode().mode !== 'rest' && !real.isStopped())
+          background('real', 'apply', async () => { const r = await real.applyApproved(); real.log('[apply] ' + JSON.stringify(r)); });
+        return json(res, 200, d);
       }
       if ((m = p.match(/^\/api\/agents\/([\w-]+)\/message$/))) {
         const g = workGate(inst); if (g) return json(res, 409, { error: g });
