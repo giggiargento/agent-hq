@@ -236,6 +236,7 @@ export default class Office extends View {
       ["plantR", A.w("monstera"), 0],
     ].map(([key, w, gap, drop = 0]) => ({ key, w, gap: gap * S, drop }));
     const total = () => row.reduce((n, p) => n + p.w + p.gap, 0);
+    this.fullW = total() + 24;
     for (let d = 3; d > 0 && total() > W - 24; d--) row.splice(row.findIndex((p) => p.drop === d), 1);
     const at = {};
     let x = Math.max(12, Math.round((W - total()) / 2));
@@ -268,7 +269,7 @@ export default class Office extends View {
   }
 
   render(cx) {
-    const { width: W, height: H } = this.size;
+    let { width: W, height: H } = this.size;
     const list = agents();
     // Agents on other machines are working from home: they're on the video call, not in a chair.
     const here = list.filter((a) => !remote(a.address));
@@ -279,6 +280,8 @@ export default class Office extends View {
     // Whole sprite pixels where the strip allows: 2px each by default, 3px when it's tall.
     A.setScale(H < 210 ? 3 : H < 330 ? 4 : 6);
     const deskCount = Math.max(MIN_DESKS, here.length, ...Object.values(this.desk).map((i) => i + 1));
+    this.geometry(W, H, deskCount); // sets fullW: the office keeps its natural width and the strip scrolls
+    W = Math.max(W, this.fullW || 0); this.contentW = W;
     const g = (this.g = this.geometry(W, H, deskCount));
     this.seat(here, g.door, cx);
     this.cast(list);

@@ -4,7 +4,7 @@ import { Icon, WhaleAvatar } from '../ui/icons';
 import { Window, Tabs, Meter, Empty, StatePill, ago, usd } from '../ui/kit';
 import { DecisionCard, TaskRow, TaskStatus, type Act } from './common';
 
-export interface WinProps { snap: Snapshot; onClose: () => void; act: Act; openAgent: (id: string) => void }
+export interface WinProps { snap: Snapshot; onClose: () => void; act: Act; openAgent: (id: string, tab?: string) => void }
 const flex1 = { flex: 1 };
 
 // ---------------- Inbox
@@ -69,17 +69,37 @@ export function TasksWindow({ snap, onClose, act }: WinProps) {
 }
 
 // ---------------- Agents
-export function AgentsWindow({ snap, onClose, openAgent }: WinProps) {
+export function AgentsWindow({ snap, onClose, openAgent, act }: WinProps) {
+  const [assign, setAssign] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const inst = snap.instance;
+  const canWork = (snap.mode.mode === 'sandbox' && inst === 'sandbox') || (snap.mode.mode === 'working' && inst === 'real');
+  const send = (id: string) => {
+    const t = text.trim(); if (!t) return;
+    act(() => post(`/api/agents/${id}/tasks`, { intent: 'user_request', input: { instruction: t }, instance: inst }), 'Tarea creada');
+    setText(''); setAssign(null);
+  };
   return (
     <Window title="Equipo" icon="whale" onClose={onClose} style={flex1}>
       <div className="grid">
         {snap.agents.map((a) => (
-          <button key={a.id} className="card click" onClick={() => openAgent(a.id)} style={{ textAlign: 'left', border: 0, color: 'inherit', opacity: a.enabled ? 1 : 0.55 }}>
-            <div className="row"><WhaleAvatar size={40} sleeping={!a.enabled || snap.mode.mode === 'rest'} /><div className="grow"><div className="h3">{a.name}</div><div className="small mute">{a.model} · {a.enabled ? 'activo' : 'inactivo'}</div></div></div>
+          <div key={a.id} className="card" style={{ opacity: a.enabled ? 1 : 0.6 }}>
+            <div className="row"><WhaleAvatar size={40} sleeping={!a.enabled || snap.mode.mode === 'rest'} /><div className="grow"><div className="h3">{a.name}</div><div className="small mute">{a.model} · {a.enabled ? 'activo' : 'pausado'}</div></div></div>
             <div style={{ margin: '6px 0' }}><StatePill state={a.state} /></div>
             <div className="small dim" style={{ minHeight: 36 }}>{(a.detail || a.objective).slice(0, 90)}</div>
             <Meter value={a.usage.runs} max={a.budget.runs} label={<><span>hoy</span><span>{a.usage.runs}/{a.budget.runs ?? '∞'} · {usd(a.usage.costUsd)}</span></>} />
-          </button>
+            <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+              <button className="btn sm" onClick={() => openAgent(a.id, 'chat')}>Chat</button>
+              <button className="btn sm" disabled={!canWork} onClick={() => { setAssign(assign === a.id ? null : a.id); setText(''); }}>Asignar tarea</button>
+              <button className="btn sm ghost" onClick={() => act(() => post('/api/config', { key: `agent.${a.id}.enabled`, value: !a.enabled, instance: inst }), a.enabled ? 'Agente pausado' : 'Agente activo')}>{a.enabled ? 'Pausar' : 'Activar'}</button>
+            </div>
+            {assign === a.id && (
+              <div className="row" style={{ marginTop: 6 }}>
+                <input className="input grow" autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send(a.id)} placeholder="¿Qué tiene que hacer?" aria-label="Instrucción" />
+                <button className="btn primary sm" onClick={() => send(a.id)}>Crear</button>
+              </div>
+            )}
+          </div>
         ))}
       </div>
     </Window>

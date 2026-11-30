@@ -54,3 +54,31 @@ export async function syncLinearTickets(core, knowledge) {
   core.store.setFlag('linear.lastSync', { at: new Date().toISOString(), upserted, removed });
   return { upserted, removed };
 }
+
+const DETAIL_TOOLS = ['mcp__claude_ai_Linear__get_issue', 'mcp__claude_ai_Linear__list_comments'];
+
+/** One read-only Haiku run: description + last 5 comments of one issue, stored as the ticket entity BODY (markdown) + detailAt. */
+export async function loadTicketDetail(core, knowledge, key) {
+  if (!/^[A-Z][A-Z0-9]+-\d+$/.test(key)) throw new Error('clave de ticket inválida');
+  if (core.isStopped()) throw new Error('kill switch activo');
+  const id = `tk-${key.toLowerCase()}`;
+  if (!knowledge.get('ticket', id)) throw new Error(`ticket ${key} no encontrado`);
+  const items = await itemsFromLlm(core.ws, core.store, {
+    id: 'linear-ticket-detail', model: 'haiku', tools: DETAIL_TOOLS,
+    prompt: [
+      `Usá mcp__claude_ai_Linear__get_issue para traer el issue ${key} y mcp__claude_ai_Linear__list_comments para sus comentarios (una vez cada uno).`,
+      `Devolvé un solo item: id = "${key}", summary = título, data = { "description": descripción del issue en markdown (máximo 4000 caracteres, "" si no tiene),`,
+      '"comments": los ÚLTIMOS 5 comentarios, del más viejo al más nuevo, cada uno { "author": nombre, "date": fecha ISO, "text": texto (máximo 600 caracteres) } }.',
+    ].join(' '),
+  });
+  const it = items.find((x) => String(x.id).toUpperCase() === key) || items[0];
+  if (!it) throw new Error('Linear no devolvió el ticket');
+  const d = it.data || {};
+  const desc = String(d.description || '').slice(0, 4000).trim();
+  const comments = (Array.isArray(d.comments) ? d.comments : []).slice(-5);
+  const body = [desc || '_Sin descripción._', '', '## Comentarios recientes', '',
+    ...(comments.length ? comments.map((c) => `**${String(c.author || '?')}** · ${String(c.date || '').slice(0, 10)}\n\n${String(c.text || '').slice(0, 600)}\n`) : ['_Sin comentarios._'])].join('\n');
+  const detailAt = new Date().toISOString();
+  knowledge.record({ type: 'ticket', id, data: { key, title: knowledge.get('ticket', id).data.title, detailAt }, body, provenance: { ...PROV, agent: 'sync:linear-detail' } });
+  return { key, detailAt, comments: comments.length };
+}

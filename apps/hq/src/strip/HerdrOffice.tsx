@@ -38,5 +38,38 @@ export function HerdrOffice({ snap, names, height, selected, onSelect }: {
   office.size = { width, height };
   useEffect(() => { bump(); }, [snap, selected, names]);
 
-  return <div ref={box} style={{ position: 'relative', width: '100%', height, overflow: 'hidden' }} role="region" aria-label="Oficina">{toReact(office.render(cx))}</div>;
+  // Horizontal scroll: wheel, grab-to-pan (small threshold so clicks on people still work) and edge arrows.
+  const pan = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const suppress = useRef(false);
+  const [more, setMore] = useState({ l: false, r: false });
+  const [grabbing, setGrabbing] = useState(false);
+  const upd = () => { const el = box.current; if (el) setMore({ l: el.scrollLeft > 2, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 }); };
+  useEffect(() => { upd(); });
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const wheel = (e: WheelEvent) => { if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); el.scrollLeft += e.deltaY; } };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
+  const go = (dir: number) => box.current?.scrollBy({ left: dir * Math.max(200, (box.current?.clientWidth || 600) * 0.6), behavior: 'smooth' });
+  const cw = (office as any).contentW || width;
+
+  return (
+    <div style={{ position: 'relative', height }}>
+      <div ref={box} className="strip-scroll" style={{ height, cursor: grabbing ? 'grabbing' : 'grab' }} role="region" aria-label="Oficina" onScroll={upd}
+        onPointerDown={(e) => { if (e.button === 0) pan.current = { x: e.clientX, left: box.current!.scrollLeft, moved: false }; }}
+        onPointerMove={(e) => {
+          const p = pan.current; if (!p) return;
+          if (!p.moved && Math.abs(e.clientX - p.x) > 5) { p.moved = true; setGrabbing(true); box.current!.setPointerCapture(e.pointerId); }
+          if (p.moved) box.current!.scrollLeft = p.left - (e.clientX - p.x);
+        }}
+        onPointerUp={() => { if (pan.current?.moved) { suppress.current = true; setTimeout(() => { suppress.current = false; }, 0); } pan.current = null; setGrabbing(false); }}
+        onPointerCancel={() => { pan.current = null; setGrabbing(false); }}
+        onClickCapture={(e) => { if (suppress.current) { e.stopPropagation(); e.preventDefault(); } }}>
+        <div style={{ position: 'relative', width: cw, height }}>{toReact(office.render(cx))}</div>
+      </div>
+      {more.l && <button className="strip-arrow l" onClick={() => go(-1)} aria-label="Ver a la izquierda">‹</button>}
+      {more.r && <button className="strip-arrow r" onClick={() => go(1)} aria-label="Ver a la derecha">›</button>}
+    </div>
+  );
 }

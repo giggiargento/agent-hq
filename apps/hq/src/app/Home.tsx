@@ -8,6 +8,7 @@ import { ModeSelector } from './ModeSelector';
 import { AgentPanel } from '../features/AgentPanel';
 import { InboxWindow, AgentsWindow, KnowledgeWindow, UsageWindow, ActivityWindow } from '../features/windows';
 import { SettingsWindow } from '../features/Settings';
+import { TicketDrawer } from '../features/TicketDrawer';
 
 type Act = (fn: () => Promise<any>, ok?: string) => void;
 type Tab = 'tickets' | 'initiatives' | 'inbox';
@@ -33,6 +34,9 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [panelAgent, setPanelAgent] = useState<string | null>(null);
+  const [panelTab, setPanelTab] = useState<string | undefined>(undefined);
+  const [ticket, setTicket] = useState<Ticket | null>(null);
+  const openAgent = (id: string, t?: string) => { setPanelTab(t); setPanelAgent(id); setMenu(null); };
   const [stripOpen, setStripOpen] = useState(() => { try { return localStorage.getItem('hq.strip') !== '0'; } catch { return true; } });
   const [stripH, setStripH] = useState(() => { try { return Math.min(420, Math.max(160, Number(localStorage.getItem('hq.stripH')) || 220)); } catch { return 220; } });
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
@@ -76,7 +80,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
 
   const close = () => setMenu(null);
   const menuWin = menu && snap && (() => {
-    const p = { snap, onClose: close, act, openAgent: (id: string) => { setPanelAgent(id); setMenu(null); } };
+    const p = { snap, onClose: close, act, openAgent };
     switch (menu) {
       case 'activity': return <ActivityWindow {...p} events={events} />;
       case 'agents': return <AgentsWindow {...p} />;
@@ -98,7 +102,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
 
       {stripOpen && (
         <div className="strip-wrap" style={{ height: stripH }}>
-          <HerdrOffice snap={snap} names={names} height={stripH} selected={agent} onSelect={setAgent} />
+          <HerdrOffice snap={snap} names={names} height={stripH} selected={null} onSelect={(id) => { if (id) openAgent(id); }} />
           <div className="strip-grip" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} role="separator" aria-label="Alto de la oficina" title="Arrastrá para cambiar el alto" />
         </div>
       )}
@@ -116,7 +120,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
               <i className="dot" style={{ background: STATE_DOT[a.state] || 'var(--haze)' }} />{names[a.id]}
             </button>
           ))}
-          {agent && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setPanelAgent(agent)}>Ver panel del agente</button>}
+          {agent && <button className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => openAgent(agent)}>Ver panel del agente</button>}
         </aside>
 
         <main className="board">
@@ -133,13 +137,13 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
                 <section key={b} className="grp">
                   <h3 className="grp-h"><span className="h3">{BUCKET_LABEL[b]}</span>{c && <span className="small mute">{c.name} · {day(c.startsAt)} – {day(c.endsAt)}</span>}<span className="chip">{list.length}</span></h3>
                   <table className="tbl"><tbody>{list.map((t) => (
-                    <tr key={t.key}>
+                    <tr key={t.key} className="click" onClick={() => setTicket(t)}>
                       <td className="mono key">{t.key}</td>
                       <td className="ttl">{t.title}</td>
                       <td><span className="chip">{t.state || '—'}</span></td>
                       <td className="small dim">{t.assignee ? names[t.assignee] || t.assignee : <span className="mute">sin asignar</span>}</td>
                       <td className="small dim">{PRIO[t.priority ?? 0]}</td>
-                      <td>{t.url && <a href={t.url} target="_blank" rel="noreferrer" className="lnk" title="Abrir en Linear">Linear ↗</a>}</td>
+                      <td>{t.url && <a href={t.url} target="_blank" rel="noreferrer" className="lnk" title="Abrir en Linear" onClick={(e) => e.stopPropagation()}>Linear ↗</a>}</td>
                     </tr>))}</tbody></table>
                 </section>
               );
@@ -174,7 +178,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
               </>
             ))}
 
-            {tab === 'inbox' && snap && <div className="embed"><InboxWindow snap={snap} onClose={() => setTab('tickets')} act={act} openAgent={setPanelAgent} /></div>}
+            {tab === 'inbox' && snap && <div className="embed"><InboxWindow snap={snap} onClose={() => setTab('tickets')} act={act} openAgent={openAgent} /></div>}
           </div>
         </main>
       </div>
@@ -192,6 +196,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
       <footer className="statusbar">
         {mode && <ModeSelector mode={mode} act={act} up />}
         <span style={{ flex: 1 }} />
+        {snap && <button className="btn ghost sm" onClick={() => setMenu('agents')} data-tip="Equipo: estado y acciones rápidas"><Icon name="whale" size={16} color="var(--aqua)" accent="var(--pearl)" />Equipo</button>}
         {snap && <button className="btn ghost sm" onClick={() => setMenu('usage')} data-tip="Consumo de hoy (estimado de cuota)"><Icon name="coin" size={16} color="var(--lamp)" accent="var(--amber)" />{snap.usage.today.runs}/{snap.budget.runs ?? '∞'} · {usd(snap.usage.today.costUsd)}</button>}
         <span style={{ position: 'relative' }}>
           <button className="btn ghost sm" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen}>Más ▴</button>
@@ -208,9 +213,12 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
         <button className="btn ghost icon sm" onClick={onQuit} data-tip="Cerrar Agent HQ" aria-label="Cerrar Agent HQ"><Icon name="close" size={14} /></button>
       </footer>
 
+      {ticket && snap && <TicketDrawer ticket={ticket} snap={snap} names={names} initiativeTitle={(inits || []).find((i) => i.id === ticket.initiative)?.title} act={act} onClose={() => setTicket(null)} onChanged={load}
+        onOpenInitiative={() => { setTab('initiatives'); setTicket(null); }} />}
+
       {(menuWin || panelAgent) && snap && (
         <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) { setMenu(null); setPanelAgent(null); } }}>
-          <div className="overlay-win">{panelAgent ? <AgentPanel key={panelAgent} agentId={panelAgent} snap={snap} act={act} onClose={() => setPanelAgent(null)} /> : menuWin}</div>
+          <div className="overlay-win">{panelAgent ? <AgentPanel key={panelAgent} agentId={panelAgent} snap={snap} act={act} initialTab={panelTab} onClose={() => setPanelAgent(null)} onFilter={() => { setAgent(panelAgent); setTab('tickets'); setPanelAgent(null); }} /> : menuWin}</div>
         </div>
       )}
     </div>

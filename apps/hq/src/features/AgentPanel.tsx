@@ -7,12 +7,15 @@ import { DecisionCard, TaskStatus, type Act } from './common';
 type Tab = 'now' | 'tasks' | 'results' | 'chat' | 'approvals' | 'config';
 const MODELS = ['haiku', 'sonnet', 'opus'];
 
-export function AgentPanel({ agentId, snap, act, onClose }: { agentId: string; snap: Snapshot; act: Act; onClose: () => void }) {
-  const [tab, setTab] = useState<Tab>('now');
+export function AgentPanel({ agentId, snap, act, onClose, initialTab, onFilter }: { agentId: string; snap: Snapshot; act: Act; onClose: () => void; initialTab?: string; onFilter?: () => void }) {
+  const [tab, setTab] = useState<Tab>((initialTab as Tab) || 'now');
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   const inst = snap.instance;
-  useEffect(() => { get(`/api/agents/${agentId}`, inst).then(setD).catch((e) => setErr(e.message)); }, [agentId, inst, snap]);
+  const load = () => get(`/api/agents/${agentId}`, inst).then(setD).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, [agentId, inst, snap]);
+  const waiting = !!d?.chat?.some((m: any) => m.status === 'queued' || m.status === 'running');
+  useEffect(() => { if (!waiting) return; const t = setInterval(load, 3000); return () => clearInterval(t); }, [waiting, agentId, inst]);
   if (err) return <Window title="Agente" onClose={onClose}><Empty>{err}</Empty></Window>;
   if (!d) return <Window title="Cargando…" onClose={onClose}><Empty>Buscando a la ballenita…</Empty></Window>;
   const a = d.agent;
@@ -23,7 +26,7 @@ export function AgentPanel({ agentId, snap, act, onClose }: { agentId: string; s
 
   return (
     <Window title={<span className="row" style={{ gap: 10 }}><WhaleAvatar size={44} sleeping={snap.mode.mode === 'rest'} />{a.name}</span>} onClose={onClose}
-      actions={<StatePill state={a.state} />} style={{ flex: 1 }}>
+      actions={<span className="row" style={{ gap: 8 }}>{onFilter && <button className="btn sm ghost" onClick={onFilter}>Filtrar tablero</button>}<StatePill state={a.state} /></span>} style={{ flex: 1 }}>
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[
         { id: 'now', label: 'Ahora', icon: 'pulse' }, { id: 'tasks', label: 'Tareas', icon: 'tasks', badge: pending.length },
         { id: 'results', label: 'Resultados', icon: 'book' }, { id: 'chat', label: 'Chat', icon: 'chat' },

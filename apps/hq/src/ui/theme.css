@@ -387,3 +387,19 @@ a, .lnk { color: var(--c-sky-d); }
 .tbl .key { color: var(--c-wood-d); }
 .kanban .col { background: var(--c-wainscot); }
 .overlay { background: rgba(59, 42, 32, .35); }
+
+/* Strip: natural-width office, scrolls horizontally with a thin cozy scrollbar */
+.strip-scroll { position: relative; width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: #c9a27a transparent; user-select: none; }
+.strip-scroll::-webkit-scrollbar { height: 8px; }
+.strip-scroll::-webkit-scrollbar-thumb { background: #c9a27a; border-radius: 4px; }
+.strip-scroll::-webkit-scrollbar-track { background: transparent; }
+.strip-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 15; width: 28px; height: 44px; border: 2px solid var(--c-ink, #5b4a3e); border-radius: 8px; background: #fff3dccc; color: #5b4a3e; font-size: 22px; line-height: 1; cursor: pointer; }
+.strip-arrow.l { left: 6px; } .strip-arrow.r { right: 6px; }
+.strip-arrow:hover { background: #ffe27a; }
+
+/* Ticket drawer */
+.drawer-bg { position: fixed; inset: 0; z-index: 60; background: rgba(60, 40, 30, .25); display: flex; justify-content: flex-end; }
+.drawer { width: min(460px, 100%); height: 100%; overflow: auto; padding: 14px; display: flex; flex-direction: column; background: #fff6e6; border-radius: 0; }
+.dgrid { display: grid; grid-template-columns: 90px 1fr; gap: 4px 8px; }
+.dbody { padding: 8px; max-height: 38vh; overflow: auto; white-space: pre-wrap; }
+.tbl tr.click { cursor: pointer; } .tbl tr.click:hover { background: rgba(255, 226, 122, .35); }
