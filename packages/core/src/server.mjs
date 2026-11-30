@@ -122,7 +122,9 @@ export function startServer(cores, { port, onShutdown } = {}) {
     try {
       if (mode().mode !== 'working' || real.isStopped() || busy.real) return;
       const last = Date.parse(real.store.getFlag('linear.lastSync')?.at || 0) || 0;
-      if (Date.now() - last > AUTO_SYNC_MS) {
+      const tried = Date.parse(real.store.getFlag('linear.lastAttempt')?.at || 0) || 0;
+      if (Date.now() - last > AUTO_SYNC_MS && Date.now() - tried > 30 * 60_000) { // failed syncs retry after 30 min, not every tick
+        real.store.setFlag('linear.lastAttempt', { at: new Date().toISOString() });
         return background('real', 'linear-sync', async () => { const r = await syncLinearTickets(real, knowledgeOf(real)); real.log('[auto linear-sync] ' + JSON.stringify(r)); });
       }
       const u = untranslated(real);
