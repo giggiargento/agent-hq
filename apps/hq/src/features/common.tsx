@@ -10,6 +10,22 @@ export function TaskStatus({ status }: { status: string }) {
   return <span className={`chip st st-${TASK_STATE[status] || 'idle'}`}>{status}</span>;
 }
 
+
+// Ticket keys (DEV-1234) become links that open the ticket preview (Home listens to 'hq:open-ticket').
+const KEY_RE = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/g;
+export const openTicket = (key: string) => window.dispatchEvent(new CustomEvent('hq:open-ticket', { detail: key }));
+export function Linkify({ text }: { text: string }) {
+  const out: (string | JSX.Element)[] = []; let last = 0;
+  for (const m of text.matchAll(KEY_RE)) {
+    out.push(text.slice(last, m.index));
+    out.push(<button key={m.index} className="tk-link" onClick={() => openTicket(m[0])} data-tip="Ver ticket">{m[0]}</button>);
+    last = (m.index || 0) + m[0].length;
+  }
+  out.push(text.slice(last));
+  return <>{out}</>;
+}
+const keysIn = (...parts: unknown[]) => Array.from(new Set(parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p ?? ''))).join(' ').match(KEY_RE) || []));
+
 export function DecisionCard({ d, instance, act, compact }: { d: Decision; instance: string; act: Act; compact?: boolean }) {
   const [note, setNote] = useState('');
   const [choice, setChoice] = useState(d.options?.[0] || '');
@@ -24,13 +40,16 @@ export function DecisionCard({ d, instance, act, compact }: { d: Decision; insta
         {d.actionClass && <span className="chip">{d.actionClass}</span>}
         <span className="grow" /><span className="mute">{ago(d.createdAt)}</span>
       </div>
-      <div className="h3" style={{ margin: '6px 0' }}>{d.title}</div>
-      {!compact && d.context && <div className="px-inset pre small" style={{ padding: 8, maxHeight: 180, overflow: 'auto' }}>{d.context}</div>}
+      <div className="h3" style={{ margin: '6px 0' }}><Linkify text={d.title} /></div>
+      {!compact && d.context && <div className="px-inset pre small" style={{ padding: 8, maxHeight: 180, overflow: 'auto' }}><Linkify text={d.context} /></div>}
+      {keysIn(d.title, d.context, d.proposedAction?.args).length > 0 && <div className="row small" style={{ marginTop: 6 }}><span className="mute">Tickets:</span>{keysIn(d.title, d.context, d.proposedAction?.args).map((k) => <button key={k} className="btn sm" onClick={() => openTicket(k)}>{k}</button>)}</div>}
       {d.proposedAction && (
         <div style={{ marginTop: 6 }}>
           <button className="btn sm ghost" onClick={() => setShowArgs(!showArgs)}><Icon name="send" size={12} />{d.proposedAction.tool.replace(/^mcp__claude_ai_/, '').replace('__', ' · ')}</button>
           <button className="btn sm ghost" onClick={copy} data-tip="Copiar el contenido para aplicarlo a mano">Copiar</button>
-          {showArgs && <pre className="px-inset mono pre" style={{ padding: 8, maxHeight: 200, overflow: 'auto' }}>{JSON.stringify(d.proposedAction.args, null, 2)}</pre>}
+          {showArgs && (typeof d.proposedAction.args?.body === 'string'
+            ? <div className="px-inset pre small" style={{ padding: 8, maxHeight: 240, overflow: 'auto' }}><div className="label">Texto propuesto</div>{d.proposedAction.args.body}</div>
+            : <pre className="px-inset mono pre" style={{ padding: 8, maxHeight: 200, overflow: 'auto' }}>{JSON.stringify(d.proposedAction.args, null, 2)}</pre>)}
         </div>
       )}
       {d.status === 'open' ? (

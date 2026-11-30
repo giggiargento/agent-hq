@@ -61,6 +61,22 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
     get('/api/entities?type=initiative', inst).then((r) => setInits(r.items || [])).catch(() => setInits([]));
   }, [inst]);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
+  // Ticket keys clicked anywhere (inbox cards, chat…) open the preview; unknown keys open Linear directly.
+  useEffect(() => {
+    const onOpen = async (e: Event) => {
+      const key = String((e as CustomEvent).detail || '');
+      const local = (tickets || []).find((t) => t.key === key);
+      if (local) { setTicket(local); return; }
+      for (const i of [inst, 'real']) {
+        try { const t = await get(`/api/entity?type=ticket&id=tk-${key.toLowerCase()}`, i); if (t && t.key) { setTicket(t); return; } } catch { /* not synced */ }
+      }
+      const sample = (tickets || []).find((t) => t.url)?.url || '';
+      const slug = sample.match(/^https:\/\/linear\.app\/([^/]+)\//)?.[1];
+      window.open(slug ? `https://linear.app/${slug}/issue/${key}` : `https://linear.app/search?q=${encodeURIComponent(key)}`, '_blank', 'noopener');
+    };
+    window.addEventListener('hq:open-ticket', onOpen);
+    return () => window.removeEventListener('hq:open-ticket', onOpen);
+  }, [tickets, inst]);
   useEffect(() => { if (events[0]?.type === 'entity.recorded') load(); }, [events, load]);
 
   const names = useMemo(() => Object.fromEntries((snap?.agents || []).map((a) => [a.id, presentation?.agents?.[a.id]?.displayName || a.name])), [snap?.agents, presentation]);

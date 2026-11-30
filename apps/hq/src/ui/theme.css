@@ -398,3 +398,6 @@ a, .lnk { color: var(--c-sky-d); }
 .dgrid { display: grid; grid-template-columns: 90px 1fr; gap: 4px 8px; }
 .dbody { padding: 8px; max-height: 38vh; overflow: auto; white-space: pre-wrap; }
 .tbl tr.click { cursor: pointer; } .tbl tr.click:hover { background: rgba(255, 226, 122, .35); }
+
+.tk-link { border: 0; background: none; padding: 0; font: inherit; color: var(--c-sky-d); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.tk-link:hover { color: var(--c-ink); }
