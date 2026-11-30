@@ -11,7 +11,7 @@ import { seedSandbox } from './seed.mjs';
 import { listTickets } from './tickets.mjs';
 import { syncLinearTickets, loadTicketDetail } from './linear-sync.mjs';
 import { translatePlain, untranslated } from './plain.mjs';
-import { syncPrs } from './github-prs.mjs';
+import { syncPrs, nextPrToPropose, proposeReplies } from './github-prs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const LEGACY = resolve(here, '../../dashboard/index.html');
@@ -134,6 +134,8 @@ export function startServer(cores, { port, onShutdown } = {}) {
       }
       if (real.W.runtime.applyEnabled && real.store.listDecisions({ status: 'approved', limit: 20 }).some((d) => d.proposedAction && ['pending', 'pending_manual'].includes(d.applyStatus)))
         return background('real', 'apply', async () => { const r = await real.applyApproved(); real.log('[auto apply] ' + JSON.stringify(r)); });
+      const pr = nextPrToPropose(real); // Frontend drafts replies to the CodeRabbit comments, one PR per tick
+      if (pr) return background('real', 'rabbit-replies', async () => { const r = await proposeReplies(real, pr); real.log('[rabbit] ' + JSON.stringify(r)); });
       const u = untranslated(real);
       if (u.decisions.length || u.tasks.length) background('real', 'plain-translate', async () => { const r = await translatePlain(real); real.log('[auto plain] ' + JSON.stringify(r)); });
     } catch (e) { real.log('[auto] ' + e.message); }
@@ -173,7 +175,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const { name, core } = pick(url);
         return json(res, 200, { ...core.snapshot(), instance: name, mode: mode(), busy: busy[name], replay: replay && { sent: replay.sent, total: replay.total } });
       }
-      if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, syncing: prsBusy });
+      if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, proposed: real.store.getFlag('github.proposed') || {}, syncing: prsBusy || busy.real === 'rabbit-replies' });
       if (req.method === 'GET' && p === '/api/plain') return json(res, 200, real.store.getFlag('plain.items') || {});
       if (req.method === 'GET' && p === '/api/presentation') return json(res, 200, real.ws.presentation || {});
       if (req.method === 'GET' && p === '/api/events') {
@@ -244,7 +246,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const d = core.resolveDecision(m[1], body);
         // Apply what Giggi just approved right away (one isolated run, only that tool). Not in Rest / kill switch.
         if (inst === 'real' && body.status === 'approved' && d.proposedAction && real.W.runtime.applyEnabled && mode().mode !== 'rest' && !real.isStopped())
-          background('real', 'apply', async () => { const r = await real.applyApproved(); real.log('[apply] ' + JSON.stringify(r)); });
+          background('real', 'apply', async () => { const r = await real.applyApproved(); real.log('[apply] ' + JSON.stringify(r)); if (r.length) refreshPrs(); });
         return json(res, 200, d);
       }
       if ((m = p.match(/^\/api\/agents\/([\w-]+)\/message$/))) {

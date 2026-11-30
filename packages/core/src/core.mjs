@@ -9,6 +9,7 @@ import { isDue } from './cron.mjs';
 import { checkBudget, isActiveHours, limits } from './budget.mjs';
 import { resolveModel } from './models.mjs';
 import { resolveLevel } from './policy.mjs';
+import { REPLY_TOOL, postReply } from './github-prs.mjs';
 import { findClaude } from '../../runtime-claude-code/src/find-claude.mjs';
 import { runClaude, toRunRecord } from '../../runtime-claude-code/src/run.mjs';
 import { writeRunSettings } from '../../runtime-claude-code/src/settings.mjs';
@@ -241,6 +242,11 @@ export class Core {
       const agent = this.agent(d.agentId);
       const lv = resolveLevel({ policy: this.ws.policy, agent, actionClass: d.actionClass, store: this.store });
       if (lv.level === 'A4' && d.resolution?.by !== 'human') { this.store.setApplyStatus(d.id, 'refused_A4'); continue; }
+      if (d.proposedAction.tool === REPLY_TOOL) { // GitHub reply to a CodeRabbit thread: posted directly with gh, no LLM run
+        try { await postReply(d.resolution?.editedArgs || d.proposedAction.args, d.resolution?.note); this.store.setApplyStatus(d.id, 'applied'); out.push({ id: d.id, ok: true }); }
+        catch (e) { this.log(`[apply] ${d.id}: ${e.message}`); this.store.setApplyStatus(d.id, 'apply_failed'); out.push({ id: d.id, ok: false }); }
+        continue;
+      }
       const args = { ...(d.resolution?.editedArgs || d.proposedAction.args) };
       // Giggi's approval note travels with what gets written (e.g. appended to the ticket description).
       const note = String(d.resolution?.note || '').trim();

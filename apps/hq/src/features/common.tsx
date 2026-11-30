@@ -30,11 +30,12 @@ const keysIn = (...parts: unknown[]) => Array.from(new Set(parts.map((p) => (typ
 export function DecisionCard({ d, instance, act, compact }: { d: Decision; instance: string; act: Act; compact?: boolean }) {
   const [note, setNote] = useState('');
   const [choice, setChoice] = useState(d.options?.[0] || '');
-  const [showArgs, setShowArgs] = useState(false);
+  const [showArgs, setShowArgs] = useState(d.proposedAction?.tool === 'github.reply');
   const [tech, setTech] = useState(false);
   const { on, map } = usePlain();
   const pl = on ? map[d.id] : undefined;
   const resolve = (status: 'approved' | 'rejected') => act(() => post(`/api/decisions/${d.id}/resolve`, { status, note: note || undefined, choice: d.options?.length ? choice : undefined, instance }), status === 'approved' ? 'Aprobada' : 'Rechazada');
+  const where = d.proposedAction?.tool === 'github.reply' ? 'GitHub' : 'Linear';
   const copy = () => navigator.clipboard?.writeText(typeof d.proposedAction?.args?.body === 'string' ? d.proposedAction.args.body : JSON.stringify(d.proposedAction?.args, null, 2));
   return (
     <article className="card" style={{ marginBottom: 10 }}>
@@ -51,7 +52,7 @@ export function DecisionCard({ d, instance, act, compact }: { d: Decision; insta
       {keysIn(d.title, d.context, d.proposedAction?.args).length > 0 && <div className="row small" style={{ marginTop: 6 }}><span className="mute">Tickets:</span>{keysIn(d.title, d.context, d.proposedAction?.args).map((k) => <button key={k} className="btn sm" onClick={() => openTicket(k)}>{k}</button>)}</div>}
       {d.proposedAction && (
         <div style={{ marginTop: 6 }}>
-          <button className="btn sm ghost" onClick={() => setShowArgs(!showArgs)}><Icon name="send" size={12} />{d.proposedAction.tool.replace(/^mcp__claude_ai_/, '').replace('__', ' · ')}</button>
+          <button className="btn sm ghost" onClick={() => setShowArgs(!showArgs)}><Icon name="send" size={12} />{d.proposedAction.tool === 'github.reply' ? 'Respuesta en GitHub' : d.proposedAction.tool.replace(/^mcp__claude_ai_/, '').replace('__', ' · ')}</button>
           <button className="btn sm ghost" onClick={copy} data-tip="Copiar el contenido para aplicarlo a mano">Copiar</button>
           {showArgs && (typeof d.proposedAction.args?.body === 'string'
             ? <div className="px-inset pre small" style={{ padding: 8, maxHeight: 240, overflow: 'auto' }}><div className="label">Texto propuesto</div>{d.proposedAction.args.body}</div>
@@ -61,14 +62,14 @@ export function DecisionCard({ d, instance, act, compact }: { d: Decision; insta
       {d.status === 'open' ? (
         <div className="row" style={{ marginTop: 8 }}>
           {d.options?.length ? <select className="select" value={choice} onChange={(e) => setChoice(e.target.value)} aria-label="Opción">{d.options.map((o) => <option key={o}>{o}</option>)}</select> : null}
-          <input className="input grow" placeholder="Nota (opcional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <input className="input grow" placeholder={d.proposedAction?.tool === 'github.reply' ? 'Nota (opcional, se suma a la respuesta)' : 'Nota (opcional)'} value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="btn ok sm" onClick={() => resolve('approved')}><Icon name="check" size={14} />Aprobar</button>
           <button className="btn danger sm" onClick={() => resolve('rejected')}><Icon name="x" size={14} />Rechazar</button>
         </div>
       ) : (
         <div className="small dim" style={{ marginTop: 6 }}>
           {d.status === 'approved' ? '✓ aprobada' : d.status === 'rejected' ? '✗ rechazada' : d.status}
-          {d.applyStatus === 'pending_manual' && ' · se aplica en Linear en unos minutos'}{d.applyStatus === 'pending' && ' · aplicándose…'}{d.applyStatus === 'applied' && ' · ✓ aplicada en Linear'}{d.applyStatus === 'apply_failed' && ' · ✗ no se pudo aplicar, reintento manual con Copiar'}
+          {d.applyStatus === 'pending_manual' && ` · se aplica en ${where} en unos minutos`}{d.applyStatus === 'pending' && ' · aplicándose…'}{d.applyStatus === 'applied' && ` · ✓ aplicada en ${where}`}{d.applyStatus === 'apply_failed' && ' · ✗ no se pudo aplicar, reintento manual con Copiar'}
           {d.resolution?.choice && ` · ${d.resolution.choice}`}{d.resolution?.note && ` · “${d.resolution.note}”`}
         </div>
       )}

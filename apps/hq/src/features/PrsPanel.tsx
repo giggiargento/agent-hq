@@ -4,9 +4,9 @@ import { Empty } from '../ui/kit';
 import { ago } from '../ui/kit';
 import { Linkify, openTicket } from './common';
 
-interface Thread { path: string; line?: number; outdated: boolean; url: string; at: string; severity: string; kind: string; title: string; text: string }
+interface Thread { commentId?: number; path: string; line?: number; outdated: boolean; url: string; at: string; severity: string; kind: string; title: string; text: string }
 interface Pr { repo: string; number: number; title: string; url: string; updatedAt: string; draft: boolean; ticket: string | null; threads: Thread[] }
-export interface PrsData { at: string | null; prs: Pr[]; pending: number; error: { error: string } | null; syncing: boolean }
+export interface PrsData { at: string | null; prs: Pr[]; pending: number; error: { error: string } | null; proposed?: Record<string, string>; syncing: boolean }
 
 const SEV: Record<string, string> = { critical: 'var(--coral)', major: 'var(--coral)', minor: 'var(--lamp)', trivial: 'var(--mute, #9a8)', nitpick: 'var(--mute, #9a8)' };
 const sevColor = (s: string) => SEV[s.toLowerCase()] || 'var(--lamp)';
@@ -29,7 +29,7 @@ export function PrsPanel({ data, reload }: { data: PrsData | null; reload: () =>
   return (
     <>
       <div className="row small" style={{ marginBottom: 8 }}>
-        <span className="mute grow">Tus PRs abiertos con comentarios de CodeRabbit sin responder (de Frontend). Solo lectura: respondés en GitHub.</span>
+        <span className="mute grow">Tus PRs abiertos con comentarios de CodeRabbit sin responder . Frontend te propone cada respuesta en la Bandeja; las que aprobás se publican en GitHub con tu cuenta.</span>
         {data.at && <span className="mute">actualizado {ago(data.at)}</span>}
         <button className="btn sm" onClick={refresh} disabled={busy || data.syncing}>{busy || data.syncing ? 'Actualizando…' : 'Actualizar'}</button>
       </div>
@@ -51,6 +51,7 @@ export function PrsPanel({ data, reload }: { data: PrsData | null; reload: () =>
                 <div className="row">
                   <span className="chip" style={{ color: sevColor(t.severity) }}>{SEV_ES[t.severity.toLowerCase()] || t.severity || 'Comentario'}</span>
                   <b className="grow"><Linkify text={t.title} /></b>
+                  {(() => { const pd = t.commentId ? data.proposed?.[t.commentId] : undefined; return pd ? <span className="chip" data-tip={pd.startsWith('d_') ? 'Frontend propuso una respuesta: aprobala en la Bandeja' : 'Frontend no pudo proponer; respondé en GitHub'}>{pd.startsWith('d_') ? 'Respuesta propuesta en Bandeja' : 'Sin propuesta'}</span> : <span className="chip mute" data-tip="Frontend la propone en unos minutos (en Working)">Frontend la está preparando</span>; })()}
                   <a className="btn sm ghost" href={t.url} target="_blank" rel="noreferrer">Responder ↗</a>
                 </div>
                 {t.text && <div className="dim" style={{ marginTop: 4 }}>{t.text}</div>}
