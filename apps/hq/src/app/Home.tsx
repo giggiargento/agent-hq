@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { get, post, type Snapshot, type EngineEvent } from '../api/client';
 import { Icon } from '../ui/icons';
 import { Empty, usd } from '../ui/kit';
-import { OfficeStrip } from '../strip/OfficeStrip';
+import { HerdrOffice } from '../strip/HerdrOffice';
 import { ModeSelector } from './ModeSelector';
 import { AgentPanel } from '../features/AgentPanel';
 import { InboxWindow, AgentsWindow, KnowledgeWindow, UsageWindow, ActivityWindow } from '../features/windows';
@@ -97,7 +97,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
 
       {stripOpen && (
         <div className="strip-wrap" style={{ height: stripH }}>
-          <OfficeStrip snap={snap} names={names} height={stripH} selected={agent} onSelect={setAgent} />
+          <HerdrOffice snap={snap} names={names} height={stripH} selected={agent} onSelect={setAgent} />
           <div className="strip-grip" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={() => { drag.current = null; }} role="separator" aria-label="Alto de la oficina" title="Arrastrá para cambiar el alto" />
         </div>
       )}
