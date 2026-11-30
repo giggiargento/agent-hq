@@ -11,6 +11,7 @@ import { seedSandbox } from './seed.mjs';
 import { listTickets } from './tickets.mjs';
 import { syncLinearTickets, loadTicketDetail } from './linear-sync.mjs';
 import { translatePlain, untranslated } from './plain.mjs';
+import { syncPrs } from './github-prs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const LEGACY = resolve(here, '../../dashboard/index.html');
@@ -118,8 +119,12 @@ export function startServer(cores, { port, onShutdown } = {}) {
   // every 3 h (each sync also brings the idioma Giggi line) and translate new decisions/tasks.
   // Read-only, honors kill switch and Rest; skips while the real instance is busy.
   const AUTO_SYNC_MS = 3 * 3600_000;
+  let prsAt = 0, prsBusy = false;
+  const refreshPrs = async () => { if (prsBusy) return; prsBusy = true; try { const r = await syncPrs(real); real.store.setFlag('github.prsError', null); real.log('[prs] ' + JSON.stringify(r)); } catch (e) { real.store.setFlag('github.prsError', { at: new Date().toISOString(), error: e.message }); real.log('[prs] ' + e.message); } finally { prsAt = Date.now(); prsBusy = false; } };
   async function autoHousekeeping() {
     try {
+      // PRs with unanswered CodeRabbit comments: plain gh read, no LLM, every 30 min (any mode but Rest).
+      if (mode().mode !== 'rest' && Date.now() - prsAt > 30 * 60_000) refreshPrs();
       if (mode().mode !== 'working' || real.isStopped() || busy.real) return;
       const last = Date.parse(real.store.getFlag('linear.lastSync')?.at || 0) || 0;
       const tried = Date.parse(real.store.getFlag('linear.lastAttempt')?.at || 0) || 0;
@@ -168,6 +173,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const { name, core } = pick(url);
         return json(res, 200, { ...core.snapshot(), instance: name, mode: mode(), busy: busy[name], replay: replay && { sent: replay.sent, total: replay.total } });
       }
+      if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, syncing: prsBusy });
       if (req.method === 'GET' && p === '/api/plain') return json(res, 200, real.store.getFlag('plain.items') || {});
       if (req.method === 'GET' && p === '/api/presentation') return json(res, 200, real.ws.presentation || {});
       if (req.method === 'GET' && p === '/api/events') {
@@ -263,6 +269,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
       if ((m = p.match(/^\/api\/sensors\/([\w-]+)\/run$/))) { const g = workGate('real'); if (g) return json(res, 409, { error: g }); return json(res, 202, background('real', `sensor:${m[1]}`, async () => { await real.runSensors({ ids: [m[1]], force: true }); real.processTriggers(); })); }
       // Read-only Linear sync via the Claude connector (1 Haiku run). Allowed in any mode except Rest; honors kill switch and budget.
       if (p === '/api/tickets/sync') { if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' }); if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' }); return json(res, 202, background('real', 'linear-sync', async () => { const r = await syncLinearTickets(real, knowledgeOf(real)); real.log('[linear-sync] ' + JSON.stringify(r)); })); }
+      if (p === '/api/prs/sync') { refreshPrs(); return json(res, 202, { started: true }); }
       if (p === '/api/plain/translate') {
         if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' });
         if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' });

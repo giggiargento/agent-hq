@@ -9,10 +9,11 @@ import { AgentPanel } from '../features/AgentPanel';
 import { InboxWindow, AgentsWindow, KnowledgeWindow, UsageWindow, ActivityWindow } from '../features/windows';
 import { SettingsWindow } from '../features/Settings';
 import { TicketDrawer } from '../features/TicketDrawer';
+import { PrsPanel, usePrs } from '../features/PrsPanel';
 import { PlainToggle, usePlain, Untranslated } from '../features/plain';
 
 type Act = (fn: () => Promise<any>, ok?: string) => void;
-type Tab = 'tickets' | 'initiatives' | 'inbox';
+type Tab = 'tickets' | 'initiatives' | 'inbox' | 'prs';
 type Cycle = 'current' | 'next' | 'backlog' | 'all';
 type Menu = 'activity' | 'agents' | 'usage' | 'knowledge' | 'settings';
 interface Ticket { key: string; title: string; state?: string; assignee?: string; priority?: number; cycle?: { number: number; name: string; startsAt: string; endsAt: string }; url?: string; team?: string; initiative?: string; bucket: 'current' | 'next' | 'previous' | 'backlog' }
@@ -30,6 +31,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
   forced: 'real' | 'sandbox' | null; setForced: (v: 'real' | 'sandbox' | null) => void; onStop: () => void; onQuit: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('tickets');
+  const prs = usePrs();
   const [cycle, setCycle] = useState<Cycle>('current');
   const [agent, setAgent] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -146,8 +148,8 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
 
         <main className="board">
           <div className="tabs" role="tablist">
-            {([['tickets', 'Tickets'], ['initiatives', 'Iniciativas'], ['inbox', 'Bandeja']] as const).map(([id, l]) => (
-              <button key={id} role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>{l}{id === 'inbox' && open > 0 && <span className="badge" style={{ marginLeft: 6 }}>{open}</span>}</button>
+            {([['tickets', 'Tickets'], ['initiatives', 'Iniciativas'], ['inbox', 'Bandeja'], ['prs', 'PRs']] as const).map(([id, l]) => (
+              <button key={id} role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>{l}{id === 'inbox' && open > 0 && <span className="badge" style={{ marginLeft: 6 }}>{open}</span>}{id === 'prs' && (prs.data?.pending || 0) > 0 && <span className="badge" style={{ marginLeft: 6 }} data-tip="Comentarios de CodeRabbit sin responder">{prs.data!.pending}</span>}</button>
             ))}
             {agent && <span className="chip" style={{ alignSelf: 'center', marginLeft: 8 }}>Agente: {names[agent]} <button className="x" onClick={() => setAgent(null)} aria-label="Quitar filtro">×</button></span>}
           </div>
@@ -181,6 +183,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
               </div>
             )}
 
+            {tab === 'prs' && <PrsPanel data={prs.data} reload={prs.reload} />}
             {tab === 'initiatives' && (inits === null ? <Empty>Cargando…</Empty> : (
               <>
                 <div className="small mute" style={{ marginBottom: 8 }}>Propuestas de los agentes. No son tickets de Linear; pueden vincularse a uno o varios.</div>
