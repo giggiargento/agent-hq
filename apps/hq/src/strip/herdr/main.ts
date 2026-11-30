@@ -581,7 +581,6 @@ export default class Office extends View {
     return div().max_w((A.SLOT - 8) * A.P).h(16).px(5).gap(4).rounded(8).flex().items_center()
       .bg(focused ? "#fff6dd" : "#5b4a5e99").text_size(10).text_color(focused ? "#5b4a5e" : "#fffaf0")
       .child(div().size(6).flex_none().rounded_full().bg(STATUS[a.status] ?? STATUS.idle))
-      .child(this.spaceTile(a.space))
       .when(remote(a.address), (el) => el.child(div().flex_none().text_size(9).text_color("#fffaf0").child("🎧")))
       .child(div().truncate().child(a.space_name + (a.tab_name ? ` · ${a.tab_name}` : "")));
   }
