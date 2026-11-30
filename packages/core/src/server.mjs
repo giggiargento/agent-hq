@@ -11,6 +11,7 @@ import { seedSandbox } from './seed.mjs';
 import { listTickets } from './tickets.mjs';
 import { syncLinearTickets, loadTicketDetail } from './linear-sync.mjs';
 import { translatePlain, untranslated } from './plain.mjs';
+import { planUsage, PLAN_WEEKLY_STOP } from './budget.mjs';
 import { syncPrs, nextPrToPropose, proposeReplies } from './github-prs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -174,6 +175,11 @@ export function startServer(cores, { port, onShutdown } = {}) {
       if (req.method === 'GET' && p === '/api/state') {
         const { name, core } = pick(url);
         return json(res, 200, { ...core.snapshot(), instance: name, mode: mode(), busy: busy[name], replay: replay && { sent: replay.sent, total: replay.total } });
+      }
+      if (req.method === 'GET' && p === '/api/usage/plan') {
+        const since = new Date(Date.now() - 7 * 86400_000).toISOString();
+        const week = real.store.one('SELECT COUNT(*) AS runs, COALESCE(SUM(cost_usd),0) AS costUsd, COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_creation_tokens),0) AS tokens FROM runs WHERE started_at >= ?', since);
+        return json(res, 200, { plan: planUsage(real.store), stopAt: PLAN_WEEKLY_STOP, week });
       }
       if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, proposed: real.store.getFlag('github.proposed') || {}, syncing: prsBusy || busy.real === 'rabbit-replies' });
       if (req.method === 'GET' && p === '/api/plain') return json(res, 200, real.store.getFlag('plain.items') || {});

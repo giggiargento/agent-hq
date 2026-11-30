@@ -10,6 +10,7 @@ import { InboxWindow, AgentsWindow, KnowledgeWindow, UsageWindow, ActivityWindow
 import { SettingsWindow } from '../features/Settings';
 import { TicketDrawer } from '../features/TicketDrawer';
 import { PrsPanel, usePrs } from '../features/PrsPanel';
+import { usePlanUsage } from '../features/PlanUsage';
 import { PlainToggle, usePlain, Untranslated } from '../features/plain';
 
 type Act = (fn: () => Promise<any>, ok?: string) => void;
@@ -32,6 +33,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
 }) {
   const [tab, setTab] = useState<Tab>('tickets');
   const prs = usePrs();
+  const plan = usePlanUsage();
   const [cycle, setCycle] = useState<Cycle>('current');
   const [agent, setAgent] = useState<string | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -223,7 +225,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
         {mode && <ModeSelector mode={mode} act={act} up />}
         <span style={{ flex: 1 }} />
         {snap && <button className="btn ghost sm" onClick={() => setMenu('agents')} data-tip="Equipo: estado y acciones rápidas"><Icon name="whale" size={16} color="var(--aqua)" accent="var(--pearl)" />Equipo</button>}
-        {snap && <button className="btn ghost sm" onClick={() => setMenu('usage')} data-tip="Consumo de hoy (estimado de cuota)"><Icon name="coin" size={16} color="var(--lamp)" accent="var(--amber)" />{snap.usage.today.runs}/{snap.budget.runs ?? '∞'} · {usd(snap.usage.today.costUsd)}</button>}
+        {snap && <button className="btn ghost sm" onClick={() => setMenu('usage')} data-tip="Plan de Claude: % de la semana usado · corridas de agentes hoy"><Icon name="coin" size={16} color="var(--lamp)" accent="var(--amber)" />{plan?.plan?.sevenDay ? <span style={{ color: plan.plan.sevenDay.pct >= 75 ? 'var(--coral)' : undefined }}>Semana {plan.plan.sevenDay.pct}% · </span> : null}{snap.usage.today.runs}/{snap.budget.runs ?? '∞'} · {usd(snap.usage.today.costUsd)}</button>}
         <span style={{ position: 'relative' }}>
           <button className="btn ghost sm" onClick={() => setMenuOpen((v) => !v)} aria-expanded={menuOpen}>Más ▴</button>
           {menuOpen && (

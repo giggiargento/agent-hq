@@ -1,3 +1,4 @@
+import { PlanUsageCard, usePlanUsage } from './PlanUsage';
 import { useEffect, useMemo, useState } from 'react';
 import { get, post, type Snapshot, type EngineEvent, type Task } from '../api/client';
 import { Icon, WhaleAvatar } from '../ui/icons';
@@ -169,11 +170,13 @@ export function KnowledgeWindow({ snap, onClose }: WinProps) {
 
 // ---------------- Usage
 export function UsageWindow({ snap, onClose }: WinProps) {
+  const plan = usePlanUsage();
   const t = snap.usage.today;
   const hist = [...snap.usage.history].reverse();
   const max = Math.max(0.01, ...hist.map((h) => h.costUsd));
   return (
     <Window title={`Consumo · ${snap.instance === 'sandbox' ? 'sandbox' : 'trabajo'}`} icon="bars" onClose={onClose} style={flex1}>
+      <PlanUsageCard data={plan} />
       <div className="grid">
         <div className="card kpi"><div className="label">Corridas hoy</div><div className="v">{t.runs}</div><Meter value={t.runs} max={snap.budget.runs} label={<><span>límite</span><span>{snap.budget.runs ?? '∞'}</span></>} /></div>
         <div className="card kpi"><div className="label">Costo estimado hoy*</div><div className="v">{usd(t.costUsd)}</div><Meter value={t.costUsd} max={snap.budget.costUsd} label={<><span>límite</span><span>{snap.budget.costUsd != null ? usd(snap.budget.costUsd) : '∞'}</span></>} /></div>

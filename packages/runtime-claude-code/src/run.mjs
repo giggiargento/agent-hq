@@ -2,6 +2,8 @@
 // Subscription auth: ANTHROPIC_API_KEY is removed from the child env and CLAUDE_CONFIG_DIR points
 // to the workspace's own login. Never uses --bare (it ignores OAuth and hooks).
 import { spawn, execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Environment for any child claude process of a workspace. */
 export function workspaceEnv({ claudeConfigDir, extraEnv = {} }) {
@@ -96,6 +98,7 @@ export function runClaude(o) {
         events.push(ev);
         if (ev.type === 'system' && ev.subtype === 'init') init = ev;
         if (ev.type === 'result') result = ev;
+        if (ev.type === 'rate_limit_event') savePlanUsage(ev.rate_limit_info, o.extraEnv?.AGENTCORE_DATA_DIR);
         o.onEvent?.(ev);
       }
     });
@@ -139,4 +142,14 @@ export function toRunRecord(r) {
     error: res.is_error ? String(res.result || res.terminal_reason || '').slice(0, 300) : undefined,
     durationMs: r.durationMs,
   };
+}
+
+/** Claude plan limits as reported by each run (5-hour and weekly utilization). Shared file so the app can show it. */
+function savePlanUsage(info, dataDir) {
+  if (!info || !dataDir) return;
+  try {
+    const w = info.unifiedWindows || {};
+    const pick = (x) => (x ? { pct: Math.round((x.utilization ?? 0) * 100), resetsAt: x.resetsAt ? new Date(x.resetsAt * 1000).toISOString() : null, status: x.status || null } : null);
+    writeFileSync(join(dataDir, 'plan-usage.json'), JSON.stringify({ at: new Date().toISOString(), status: info.status, fiveHour: pick(w.five_hour), sevenDay: pick(w.seven_day), overage: !!info.isUsingOverage }));
+  } catch { /* best effort */ }
 }

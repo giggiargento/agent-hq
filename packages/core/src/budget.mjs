@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
 // Budget guard: decides whether a run may start now. Limits are daily (local day) and can be overridden from the app.
 // Keys: budget.workspace.runs, budget.workspace.costUsd, budget.agent.<id>.runs, budget.agent.<id>.costUsd
 import { now } from './store.mjs';
@@ -13,7 +15,16 @@ export function limits({ ws, agent, store }) {
 }
 
 /** @returns {{ ok: boolean, reason?: string, usage, limits }} */
+/** Latest Claude plan usage seen by any run ({ at, fiveHour:{pct,resetsAt}, sevenDay:{pct,resetsAt} }) or null. */
+export function planUsage(store) {
+  try { return JSON.parse(readFileSync(join(dirname(store.path), 'plan-usage.json'), 'utf8')); } catch { return null; }
+}
+// The agents stop before eating Giggi's own weekly Claude budget (her interactive work matters more).
+export const PLAN_WEEKLY_STOP = 90;
+
 export function checkBudget({ ws, agent, store }) {
+  const plan = planUsage(store);
+  if (plan?.sevenDay?.pct >= PLAN_WEEKLY_STOP) return { ok: false, reason: `límite semanal de Claude al ${plan.sevenDay.pct}% (los agentes paran al ${PLAN_WEEKLY_STOP}%)` };
   const paused = store.getFlag('pausedUntil');
   if (paused && Date.parse(paused) > Date.now()) return { ok: false, reason: `paused until ${paused} (${store.getFlag('pausedReason') || 'manual'})` };
   if (store.getFlag('paused') === true) return { ok: false, reason: 'paused manually' };
