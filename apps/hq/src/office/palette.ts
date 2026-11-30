@@ -17,12 +17,12 @@ export const P = {
   // Neutrals: cool blue-greys derived from the Whalemate blues (n5 = primary lighter)
   n0: '#0B1238', n1: '#1D2A66', n2: '#3A4D96', n3: '#7690D4', n4: '#B9CDF3', n5: '#E3EFFF', n6: '#FFFFFF',
   // Floor: Whalemate-blue stone, low-contrast 1px seam (f0), base (f1), gentle light/dark tile variants (f2/f3)
-  f0: '#3D54A6', f1: '#4862B6', f2: '#4E69BD', f3: '#435CAE',
+  f0: '#4D5D93', f1: '#5869A1', f2: '#5F70A8', f3: '#53649B',
   // Whalemate Design System blues (backbone of the cool tones) and info (cyan) family
   p0: '#00103D', p1: '#091A7A', p2: '#0921CA', p3: '#1939B7', p4: '#002DF0', p5: '#0266F2', p6: '#89B3F8', p7: '#E3EFFF',
   i0: '#003768', i1: '#006C9C', i2: '#00B8D9', i3: '#7DDFF0', i4: '#CAFBFD',
-  // Reserved body ramp (mascot blue): outline, dark, mid, light, belly, belly shade
-  bOut: '#091A7A', b1: '#0A35EE', b2: '#3D72F5', b3: '#89B3F9', bBelly: '#F7FAFF', bShade: '#DDE9FD',
+  // Reserved body ramp (mascot periwinkle, shared by every whale): outline, dark, mid, light, belly, belly shade
+  bOut: '#2A3A8E', b1: '#6280DA', b2: '#7F9BE8', b3: '#B0C4F6', bBelly: '#F8FAFF', bShade: '#DCE4F8',
 } as const;
 
 export type PaletteKey = keyof typeof P;
@@ -34,10 +34,11 @@ export const BODY_RAMP: readonly string[] = [P.bOut, P.b1, P.b2, P.b3, P.bBelly,
  * same value structure as the mascot blue (deep outline, saturated dark, mid, light, pearl belly, cool belly shade). */
 export const BODY_VARIANTS: Record<'blue' | 'teal' | 'lilac' | 'navy' | 'coral', readonly string[]> = {
   blue: BODY_RAMP,
-  teal: ['#003768', '#0093B8', '#1FC3DE', '#8FE5F3', '#F5FEFF', '#D5F3F8'],
-  lilac: ['#3A1F7A', '#7A45E0', '#9C74F0', '#CDB6FA', '#FBF8FF', '#E9E0FB'],
-  navy: ['#00103D', '#0921CA', '#1939B7', '#5577D8', '#EEF3FF', '#CFDBF5'],
-  coral: ['#7A1F45', '#F0507E', '#FF7FA0', '#FFC2D2', '#FFF7F9', '#FBE0E8'],
+  // All whales share the mascot periwinkle; variants are only tiny shade shifts (agents differ by accessories).
+  teal: ['#283D8A', '#5F84D8', '#7CA0E6', '#AEC8F5', '#F8FBFF', '#DAE6F7'],
+  lilac: ['#2E388E', '#6A7EDC', '#8799EA', '#B6C2F7', '#FAF9FF', '#E0E2F9'],
+  navy: ['#22337E', '#5675D2', '#7591E2', '#A8BCF3', '#F6F9FF', '#D6E0F6'],
+  coral: ['#2C3A8C', '#6582DB', '#829DE9', '#B3C6F6', '#FBFAFF', '#DFE5F8'],
 };
 
 /** UI colors (outside the art palette): selection, alert, success. */

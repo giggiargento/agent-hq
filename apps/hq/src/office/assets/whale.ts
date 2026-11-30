@@ -248,11 +248,11 @@ export function drawWhaleFrame(S: number, dir: WhaleDir, pose: Pose): WhaleFrame
 
       const bodyTone = () => {
         const I = lightOf(bnx, bny);
-        let tn = band(I, 0.56, -0.3);
+        let tn = band(I, 0.68, -0.22);
         if (b > 0.9) tn = 0; // contact shadow at the base
         // glossy, slightly translucent rim: a lighter band just inside the silhouette away from the key light
         const rr = Math.hypot(bnx, bny), away = bnx * 0.55 + bny * 0.6;
-        if (rr > 0.93 && away > 0.15 && b < 0.85) tn = 2;
+        if (rr > 0.95 && away > 0.25 && b < 0.85) tn = 2;
         else if (rr > 0.84 && away > 0.1 && tn === 0 && b < 0.85) tn = 1;
         return tn;
       };
@@ -416,6 +416,17 @@ function drawFace(pc: PixelCanvas, S: number, pose: Pose, toTarget: (x: number, 
         oval(x0, y0, ew, eh);
         if (big) { pc.rect(x0 + 1, y0 + 1, 2, 2, white); pc.set(x0 + ew - 2, y0 + eh - 2, glint2); }
         else pc.set(x0 + (ew >= 3 ? 1 : 0), y0 + (eh >= 3 ? 1 : 0), white);
+    }
+  }
+
+  // Soft pink cheeks under the outer corners of the eyes (concept art)
+  if (S >= 48 && pose.eyes !== 'sad') {
+    const pink = rgba(P.c2), pinkD = rgba(P.c0);
+    for (const [bx, by] of [[30.5, 40.8], [50, 40.8]] as const) {
+      const [cx, cy] = toTarget(bx, by);
+      const x = Math.round(cx), y = Math.round(cy);
+      if (big) { pc.hline(x - 2, x + 1, y, pink); pc.hline(x - 1, x, y + 1, pink); pc.set(x - 1, y, pinkD); }
+      else pc.hline(x - 1, x, y, pink);
     }
   }
 

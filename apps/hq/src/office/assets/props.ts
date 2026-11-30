@@ -70,32 +70,50 @@ export function deskFrames(k: number): FrameSpec[] {
     iso.box(0.1, 0.18, 0.22, 0.82, 12, 27, c('o4'), c('o3'), c('o2'), c('o5'));
   }, c('n0')));
 
-  // Monitors face the whale sitting BEHIND the desk (screen toward -v): from the camera we see the back
-  // panel and the right side; the screen's light spills on the desk top on the whale's side and on the
-  // casing's top/back edge, tinted by the state. Keyboard + mouse sit between the whale and the monitor.
+  // Monitors stand at the LEFT end of the desk, angled toward the whale sitting behind it (screen on the +u
+  // face): the whale looks at it diagonally and the camera sees the glowing code screen too (concept art).
+  // Keyboard + mouse are on the whale's side of the desk.
   for (const state of ['off', 'code', 'chart', 'alert'] as const) {
     out.push(prop(`monitor-${state}`, 1, 1, 50, k, (iso) => {
       const zt = DESK_Z;
-      const glow = state === 'off' ? 0 : state === 'alert' ? c('c1') : state === 'chart' ? c('o6') : c('w3');
       // keyboard + mouse on the whale's side
-      iso.box(0.2, 0.08, 0.72, 0.24, zt, zt + 1.2, c('n3'), c('n2'), c('n1'), c('n4'));
-      iso.top(0.23, 0.1, 0.69, 0.22, zt + 1.2, (u, v) => ((Math.floor(u * 40) + Math.floor(v * 30)) % 2 ? c('n4') : c('n3')));
-      iso.box(0.8, 0.1, 0.88, 0.2, zt, zt + 1.4, c('n4'), c('n3'), c('n2'));
-      // screen light spilling on the desk between the whale and the monitor
-      if (glow) iso.top(0.14, 0.26, 0.86, 0.5, zt + 0.05, (u, v) => ((Math.floor(u * 64) + Math.floor(v * 64)) % 2 === 0 && v > 0.3 ? rgba(state === 'alert' ? P.c2 : P.w3, 120) : 0));
+      iso.box(0.4, 0.08, 0.86, 0.24, zt, zt + 1.2, c('n3'), c('n2'), c('n1'), c('n4'));
+      iso.top(0.43, 0.1, 0.83, 0.22, zt + 1.2, (u, v) => ((Math.floor(u * 40) + Math.floor(v * 30)) % 2 ? c('n4') : c('n3')));
+      iso.box(0.9, 0.3, 0.97, 0.4, zt, zt + 1.4, c('n4'), c('n3'), c('n2'));
       // stand
-      iso.box(0.4, 0.6, 0.62, 0.78, zt, zt + 1, c('n2'), c('n2'), c('n1'));
-      iso.box(0.48, 0.64, 0.55, 0.7, zt + 1, zt + 8, c('n2'), c('n2'), c('n1'));
-      // casing: back panel faces the camera (+v), slim side on +u
-      iso.box(0.1, 0.5, 0.9, 0.6, zt + 6, zt + 24, c('n1'), c('n2'), c('n1'));
-      iso.faceV(0.6, 0.12, 0.88, zt + 6, zt + 24, (u, z) => {
-        const lu = (u - 0.12) / 0.76, lz = (z - zt - 6) / 18;
-        if (lz > 0.92) return glow || c('n2');                         // light leaking over the top edge
-        if (Math.abs(lu - 0.5) < 0.06 && Math.abs(lz - 0.55) < 0.1) return c('p5'); // Whalemate logo dot
-        if (lz < 0.3 && lz > 0.12 && Math.floor(lu * 14) % 2 === 0 && lu > 0.25 && lu < 0.75) return c('n1'); // vents
-        return lu < 0.08 ? c('n3') : c('n2');
+      iso.box(0.1, 0.36, 0.3, 0.56, zt, zt + 1, c('n2'), c('n2'), c('n1'));
+      iso.box(0.14, 0.43, 0.2, 0.49, zt + 1, zt + 7, c('n2'), c('n2'), c('n1'));
+      // casing (thin along u), screen on the +u face
+      iso.box(0.14, 0.12, 0.24, 0.8, zt + 6, zt + 25, c('n1'), c('n1'), c('n0'));
+      const r = rng(state.length * 31 + 7);
+      const rows: [number, number, number][] = [];
+      for (let i = 0; i < 9; i++) rows.push([0.06 + r() * 0.12, 0.2 + r() * 0.55, Math.floor(r() * 5)]);
+      const codeCols = [c('g1'), c('w3'), c('w2'), c('l0'), c('g1')];
+      const bars = [0.55, 0.8, 0.35, 0.95, 0.6];
+      iso.faceU(0.24, 0.16, 0.76, zt + 8, zt + 23.5, (v, z) => {
+        const fv = (v - 0.16) / 0.6, zz = zt + 23.5 - z;
+        switch (state) {
+          case 'off':
+            return Math.abs(fv * 18 - zz * 0.7 - 3) < 0.8 ? c('n1') : c('n0');
+          case 'code': {
+            const row = Math.floor(zz / 1.7), fr = zz / 1.7 - row;
+            const R = rows[row % rows.length];
+            if (fr < 0.55 && fv > R[0] && fv < R[0] + R[1]) return codeCols[R[2]];
+            return c('w0');
+          }
+          case 'chart': {
+            if (zz > 13.5) return c('n3');
+            const slot = Math.floor((fv - 0.08) / 0.17);
+            if (slot >= 0 && slot < 5 && (fv - 0.08) % 0.17 < 0.11 && (15 - zz) / 15 < bars[slot]) return [c('w2'), c('l1'), c('g1'), c('w3'), c('o6')][slot];
+            return c('o1');
+          }
+          default: {
+            const cu = (fv - 0.5) * 18, tri = Math.abs(cu) < (zz - 1.5) * 0.75 && zz > 1.5 && zz < 13;
+            if (tri) return Math.abs(cu) < 0.9 && (zz < 9.5 || zz > 10.8) ? c('n0') : c('l1');
+            return c('v0');
+          }
+        }
       });
-      if (glow) iso.faceU(0.9, 0.5, 0.53, zt + 7, zt + 23, glow); // thin screen edge seen from the side
     }, c('n0')));
   }
 
@@ -129,6 +147,14 @@ export function deskFrames(k: number): FrameSpec[] {
       pc.line(cx, cy + 2 * k, ex, ey, c('g0'));
     }
   }, c('o1')));
+
+  // candle jar: warm amber light point (its glow is added by the scene)
+  out.push(prop('deco-candle', 1, 1, 34, k, (iso) => {
+    const zt = DESK_Z;
+    iso.box(0.78, 0.45, 0.9, 0.57, zt, zt + 5, c('l1'), c('l2'), c('d1'), c('l0'));
+    iso.box(0.81, 0.48, 0.87, 0.54, zt + 5, zt + 6, c('n5'), c('n4'), c('n3'));
+    iso.box(0.835, 0.505, 0.845, 0.515, zt + 6, zt + 8.5, c('l0'), c('l0'), c('l1'));
+  }, c('d0')));
 
   out.push(prop('deco-papers', 1, 1, 34, k, (iso) => {
     const zt = DESK_Z;

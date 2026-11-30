@@ -153,30 +153,47 @@ function inArch(sh: WallShape, s: number, z: number, inset: number): boolean {
 }
 
 /**
- * Painted ocean seen through a window (semi-transparent so the live ocean layer and fish still show
- * through): three calm Whalemate-blue bands, one soft light ray, a ruin and two big kelp fronds, seabed.
+ * Painted deep ocean seen through a window (semi-transparent so the live ocean layer and fish still show
+ * through): calm Whalemate-blue bands, a big whale silhouette, sunken columns, kelp, a fish school, seabed.
  */
 function glassView(sh: WallShape, s: number, z: number): number {
   const ws = s - sh.s0, wz = z - sh.z0, H = sh.z1 - sh.z0, W = sh.s1 - sh.s0;
   const t = wz / H, seed = Math.floor(sh.s0);
   // seabed (one smooth dune)
-  const bed = 6 + Math.sin(ws * 0.05 + seed) * 2.5;
+  const bed = 7 + Math.sin(ws * 0.05 + seed) * 3;
   if (wz < bed) return rgba(P.o1, 235);
+  // sunken ruins: two columns with capitals, one broken
+  for (let i = 0; i < 2; i++) {
+    const rx = W * (0.22 + 0.5 * i + (hash(seed, 9 + i) - 0.5) * 0.08), rh = H * (0.38 - 0.12 * i);
+    if (ws > rx && ws < rx + 7 && wz < rh) return rgba(ws < rx + 2 ? P.o3 : P.o2, 230);
+    if (ws > rx - 2.5 && ws < rx + 9.5 && wz >= rh && wz < rh + 3) return rgba(P.o3, 230);
+  }
   // two big kelp fronds
   for (let i = 0; i < 2; i++) {
-    const kx = W * (0.18 + 0.6 * i + (hash(seed, i) - 0.5) * 0.12), kh = H * (0.45 + 0.15 * i);
-    const sway = Math.sin(wz * 0.09 + i * 2) * 3, half = 2.2 * (1 - (wz / kh) * 0.5);
-    if (wz < kh && Math.abs(ws - kx - sway) < half) return rgba(i ? P.w0 : P.o2, 240);
+    const kx = W * (0.08 + 0.82 * i), kh = H * (0.5 + 0.12 * i);
+    const sway = Math.sin(wz * 0.09 + i * 2) * 3, half = 2.4 * (1 - (wz / kh) * 0.5);
+    if (wz < kh && Math.abs(ws - kx - sway) < half) return rgba(i ? P.w0 : P.g0, 240);
   }
-  // one ruined column with a capital
-  const rx = W * (0.42 + (hash(seed, 9) - 0.5) * 0.1), rh = H * 0.34;
-  if (ws > rx && ws < rx + 6 && wz < rh) return rgba(ws < rx + 1.5 ? P.o3 : P.o2, 230);
-  if (ws > rx - 2 && ws < rx + 8 && wz >= rh && wz < rh + 2.5) return rgba(P.o3, 230);
+  // a big whale silhouette passing high in the water (only in the wider windows)
+  if (W > 100) {
+    const wx = W * 0.42, wzc = H * 0.78;
+    const a = (ws - wx) / 26, b = (wz - wzc) / 8;
+    if (a * a + b * b <= 1) return rgba(P.o2, 200);
+    const tx = ws - (wx + 24), tz = wz - wzc;
+    if (tx > 0 && tx < 12 && Math.abs(tz - tx * 0.35) < 3 - tx * 0.12) return rgba(P.o2, 200);
+    if (tx > 10 && tx < 16 && Math.abs(tz - 5) < 3.5) return rgba(P.o2, 200);
+  }
+  // a small school of fish
+  const fy = H * 0.55 + Math.sin(seed) * 6;
+  for (let i = 0; i < 7; i++) {
+    const fx = W * (0.55 + hash(seed, 20 + i) * 0.3), fz = fy + (hash(seed, 30 + i) - 0.5) * 12;
+    if (Math.abs(ws - fx) < 1.6 && Math.abs(wz - fz) < 0.6) return rgba(i % 3 === 0 ? P.l0 : P.o7, 230);
+  }
   // one wide, soft light ray
   if (t > 0.3 && Math.abs(((ws + wz * 0.5 + seed * 3) % (W + 30)) - W * 0.55) < 6) return rgba(P.o6, 90);
-  if (t > 0.66) return rgba(P.o5, 160);
-  if (t > 0.33) return rgba(P.o4, 170);
-  return rgba(P.o3, 190);
+  if (t > 0.66) return rgba(P.o5, 165);
+  if (t > 0.33) return rgba(P.o4, 175);
+  return rgba(P.o3, 195);
 }
 
 /** Wall pixel at (s along the wall in px, z height). Returns 0 for glass (transparent). */
@@ -219,20 +236,18 @@ function wallPixel(s: number, z: number, x: number, y: number, wallH: number, li
   // Base wall
   if (z > wallH - 2) return L('n4', 'n3');
   if (z > wallH - 7) return L('n2', 'n1');
-  if (z < 22) {
-    if (z > 20.5) return L('d3', 'd2');
-    const ps = s % 24;
-    if (ps < 1) return L('d1', 'd0');
-    if (ps < 2 && z > 3) return L('d3', 'd2');
-    if (z < 2) return c('d0');
-    return L('d2', 'd1');
+  // dark stone skirting
+  if (z < 20) {
+    if (z > 18.5) return L('n3', 'n2');
+    if (s % 24 < 1 || z < 1.5) return c('n0');
+    return L('n1', 'n0');
   }
-  if (z < 25) return L('d3', 'd2');
-  if (z > 58 && z < 61.5) return (s % 12 < 1.2 && z > 59 && z < 60.5) ? L('n4', 'n3') : L('n2', 'n1');
-  const ss = s % 32;
-  if (ss < 1) return c('n1');
-  if (ss < 2.2) return L('o4', 'o3');
-  return z > 80 ? L('o2', 'o1') : L('o3', 'o2');
+  // dark blue stone blocks (staggered courses, soft joints, gentle per-block variation)
+  const row = Math.floor((z - 20) / 14), off = (row % 2) * 12, bs = (s + off) % 24;
+  if ((z - 20) % 14 < 1 || bs < 1) return L('n1', 'n0');
+  const v = hash(Math.floor((s + off) / 24), row);
+  if (bs < 2 || (z - 20) % 14 > 12.6) return L('n3', 'n2');
+  return v < 0.25 ? L('o2', 'o1') : v > 0.8 ? L('f0', 'n2') : L('n2', 'n1');
 }
 
 export interface WallsBuild { right: CanvasAt; left: CanvasAt }
@@ -295,57 +310,79 @@ function screenFrame(iso: Iso, len: number, z0: number, z1: number, bg: number, 
   });
 }
 
-/** Text with a 1px glow line under it (neon / backlit look) on plane v = 0. */
-function glowTextV(iso: Iso, u0: number, zTop: number, text: string, color: number, glow: number): void {
-  iso.textV(0, u0, zTop - 1, (fn) => forEachTextPixel(text, fn), glow);
-  iso.textV(0, u0, zTop, (fn) => forEachTextPixel(text, fn), color);
+/** Large (2x) text with a 1px glow line under it (neon / backlit look) on plane v = 0. */
+function glowTextV(iso: Iso, u0: number, zTop: number, text: string, color: number, glow: number, scale = 2): void {
+  iso.textV(0, u0, zTop - 1, scaledText(text, scale), glow);
+  iso.textV(0, u0, zTop, scaledText(text, scale), color);
 }
 
+// Boards are sized for the 144 px walls and use the 5 px font at 2x so they read at the default zoom.
+const BOARD_Z0 = 16, BOARD_Z1 = 136;
+
 export function paintAgentPod(len: number, entries: AgentPodEntry[]): CanvasAt {
-  const z0 = 28, z1 = 90;
+  const z0 = BOARD_Z0, z1 = BOARD_Z1;
   const { pc, iso } = rightPanel(len, z1);
   screenFrame(iso, len, z0, z1, c('o0'), c('w2'));
-  glowTextV(iso, 7 / 32, z1 - 7, 'AGENT POD', c('w3'), c('w1'));
-  iso.faceV(0, 7 / 32, (len * 32 - 7) / 32, z1 - 15, z1 - 14, c('w1'));
-  const max = 6;
+  glowTextV(iso, 8 / 32, z1 - 8, 'AGENT POD', c('w3'), c('w1'));
+  iso.faceV(0, 8 / 32, (len * 32 - 8) / 32, z1 - 23, z1 - 22, c('w1'));
+  const max = 7, step = 13;
   entries.slice(0, max).forEach((e, i) => {
-    const zt = z1 - 19 - i * 7;
+    const zt = z1 - 28 - i * step;
     const dot = rgba(e.color);
-    iso.faceV(0, 8 / 32, 11 / 32, zt - 3, zt, (u, z) => ((u * 32 > 10.2 && z > zt - 1) ? c('n6') : dot));
-    iso.textV(0, 14 / 32, zt, (fn) => forEachTextPixel(e.name.slice(0, 13), fn), c('n5'));
+    iso.faceV(0, 9 / 32, 15 / 32, zt - 7, zt - 1, (u, z) => ((u * 32 > 12.5 && z > zt - 3) ? c('n6') : dot));
+    iso.textV(0, 19 / 32, zt, scaledText(e.name.slice(0, 13).toUpperCase(), 2), c('n5'));
   });
-  if (entries.length === 0) iso.textV(0, 8 / 32, z1 - 21, (fn) => forEachTextPixel('NO AGENTS', fn), c('n3'));
-  if (entries.length > max) iso.textV(0, 8 / 32, z1 - 19 - max * 7, (fn) => forEachTextPixel(`+${entries.length - max}`, fn), c('n3'));
+  if (entries.length === 0) iso.textV(0, 9 / 32, z1 - 30, scaledText('NO AGENTS', 2), c('n3'));
+  if (entries.length > max) iso.textV(0, 9 / 32, z1 - 28 - max * step, scaledText(`+${entries.length - max}`, 2), c('n3'));
   return { pc, ox: iso.ox, oy: iso.oy };
 }
 
 export function paintMissionLog(len: number): CanvasAt {
-  const z0 = 28, z1 = 90;
+  const z0 = BOARD_Z0, z1 = BOARD_Z1;
   const { pc, iso } = rightPanel(len, z1);
   screenFrame(iso, len, z0, z1, c('o0'), c('l1'));
-  glowTextV(iso, 7 / 32, z1 - 7, 'MISSION LOG', c('l0'), c('l2'));
-  iso.faceV(0, 7 / 32, (len * 32 - 7) / 32, z1 - 15, z1 - 14, c('l2'));
+  glowTextV(iso, 8 / 32, z1 - 8, 'MISSION LOG', c('l0'), c('l2'));
+  iso.faceV(0, 8 / 32, (len * 32 - 8) / 32, z1 - 23, z1 - 22, c('l2'));
   const r = rng(7);
-  // decorative check list: green check boxes and short lines (no invented text)
-  const CHECK = [[0, 2], [1, 1], [2, 2], [3, 3], [4, 4]]; // [x, z-from-bottom] inside a 5x5 box
-  for (let i = 0; i < 6; i++) {
-    const zt = z1 - 19 - i * 7;
-    const done = i < 4;
-    iso.faceV(0, 8 / 32, 14 / 32, zt - 5, zt, (u, z) => {
-      const lx = Math.floor(u * 32 - 8), lz = Math.floor(z - (zt - 5));
-      if (lx <= 0 || lx >= 5 || lz <= 0 || lz >= 5) return done ? c('g1') : c('n3');
-      if (done && CHECK.some(([cx, cz]) => cx === lx - 1 + 0 && cz === lz)) return c('n6');
+  // decorative check list: big green check boxes and short lines (no invented task text)
+  const CHECK = [[1, 4], [2, 3], [3, 2], [4, 3], [5, 4], [6, 5], [7, 6]]; // [x, z] inside a 9x9 box
+  for (let i = 0; i < 7; i++) {
+    const zt = z1 - 28 - i * 14;
+    const done = i < 5;
+    iso.faceV(0, 9 / 32, 18 / 32, zt - 9, zt, (u, z) => {
+      const lx = Math.floor(u * 32 - 9), lz = Math.floor(z - (zt - 9));
+      if (lx <= 0 || lx >= 8 || lz <= 0 || lz >= 8) return done ? c('g1') : c('n3');
+      if (done && CHECK.some(([cx, cz]) => cx === lx && (cz === lz || cz === lz + 1))) return c('n6');
       return done ? c('g0') : c('o1');
     });
-    const w = 18 + Math.floor(r() * (len * 32 - 44));
-    iso.faceV(0, 17 / 32, (17 + w) / 32, zt - 3, zt - 1, done ? c('n3') : c('n5'));
+    const w = 30 + Math.floor(r() * (len * 32 - 64));
+    iso.faceV(0, 23 / 32, (23 + w) / 32, zt - 6, zt - 3, done ? c('n3') : c('n5'));
   }
+  return { pc, ox: iso.ox, oy: iso.oy };
+}
+
+/** Neon outline whale (cyan tubes on the dark wall), as above the boards in the concept. */
+export function paintSignWhale(len: number): CanvasAt {
+  const z0 = 70, z1 = 136;
+  const { pc, iso } = rightPanel(len, z1);
+  iso.faceV(0, 0, len, z0, z1, (u, z) => {
+    const s = u * 32 - (len * 32) / 2, t = z - (z0 + z1) / 2;
+    const d = Math.hypot(s * 0.9, t * 1.15);
+    if (Math.abs(d - 17) < 1) return c('w3');                    // body outline
+    if (Math.abs(d - 15.6) < 0.5 && t < 0) return c('w1');       // inner glow
+    if (Math.abs(s - 7) < 1.2 && Math.abs(t - 3) < 1.6) return c('n6'); // eye
+    if (Math.abs(Math.hypot(s - 4, t + 3) - 5) < 0.7 && t < -4 && s > 0) return c('w3'); // smile
+    if (s < -14 && Math.abs(Math.hypot(s + 20, t - 10) - 6) < 0.9 && t > 6) return c('w3'); // tail fluke
+    if (Math.abs(s - 2) < 0.8 && t > 17 && t < 25) return c('w3'); // spout
+    if (t > 24 && t < 29 && Math.abs(Math.abs(s - 2) - (t - 23.5) * 1.3) < 0.9) return c('w3');
+    return 0;
+  });
   return { pc, ox: iso.ox, oy: iso.oy };
 }
 
 /** Neon "WHALEMATE AGENT HQ" sign: cyan neon tubes on a dark panel, with the mascot whale outline. */
 export function paintSignHq(len: number): CanvasAt {
-  const z0 = 56, z1 = 94;
+  const z0 = 74, z1 = 136;
   const { pc, iso } = leftPanel(len, z1 + 2);
   iso.faceU(0, 0, len, z0, z1, (v, z) => {
     const dv = Math.min(v, len - v) * 32, dz = Math.min(z - z0, z1 - z);
@@ -354,50 +391,49 @@ export function paintSignHq(len: number): CanvasAt {
     if (dv < 4 || dz < 4) return c('w2');
     return c('o0');
   });
-  // mascot whale outline (neon): round body, eyes, smile, tail and spout
-  const wx = len - 5 / 32;
-  iso.faceU(0, wx - 30 / 32, wx, z0 + 4, z1 - 4, (v, z) => {
+  // mascot whale outline (neon)
+  const wx = len - 6 / 32;
+  iso.faceU(0, wx - 34 / 32, wx, z0 + 6, z1 - 6, (v, z) => {
     const s = (wx - v) * 32, t = z - z0;
-    const d = Math.hypot(s - 14, (t - 15) * 1.05);
-    if (Math.abs(d - 8.5) < 0.75) return c('w3');
-    if (d < 7.6 && Math.abs(d - 7.4) < 0.5) return c('w1');
-    if ((Math.abs(s - 11) < 0.7 || Math.abs(s - 17) < 0.7) && t > 15.5 && t < 18) return c('n6'); // eyes
-    if (Math.abs(Math.hypot(s - 14, t - 15) - 3) < 0.6 && t < 14.5) return c('w3'); // smile
-    const tail = Math.hypot(s - 25.5, t - 21) ; if (s > 22 && Math.abs(tail - 3) < 0.7 && t > 18) return c('w3');
-    if (Math.abs(s - 14) < 0.6 && t > 23 && t < 28) return c('w3'); // spout stem
-    if (t > 27 && t < 30 && Math.abs(Math.abs(s - 14) - (t - 26.5) * 1.4) < 0.8) return c('w3');
+    const d = Math.hypot(s - 16, (t - 24) * 1.05);
+    if (Math.abs(d - 11) < 0.8) return c('w3');
+    if ((Math.abs(s - 12) < 0.8 || Math.abs(s - 20) < 0.8) && t > 24.5 && t < 28) return c('n6');
+    if (Math.abs(Math.hypot(s - 16, t - 24) - 4) < 0.7 && t < 22.5) return c('w3');
+    const tail = Math.hypot(s - 30, t - 31); if (s > 27 && Math.abs(tail - 4) < 0.8 && t > 28) return c('w3');
+    if (Math.abs(s - 16) < 0.7 && t > 35 && t < 41) return c('w3');
+    if (t > 40 && t < 44 && Math.abs(Math.abs(s - 16) - (t - 39.5) * 1.4) < 0.9) return c('w3');
     return 0;
   });
-  // neon text: white core with a cyan glow
-  const tv = len - 36 / 32;
-  iso.textU(0, tv, z1 - 7, scaledText('WHALEMATE', 1), c('w2'));
-  iso.textU(0, tv + 1 / 32, z1 - 6, scaledText('WHALEMATE', 1), c('n6'));
-  iso.textU(0, tv, z1 - 17, scaledText('AGENT HQ', 1), c('w1'));
-  iso.textU(0, tv + 1 / 32, z1 - 16, scaledText('AGENT HQ', 1), c('w3'));
+  const tv = len - 44 / 32;
+  iso.textU(0, tv, z1 - 12, scaledText('WHALEMATE', 2), c('w2'));
+  iso.textU(0, tv + 1 / 32, z1 - 11, scaledText('WHALEMATE', 2), c('n6'));
+  iso.textU(0, tv, z1 - 33, scaledText('AGENT HQ', 2), c('w1'));
+  iso.textU(0, tv + 1 / 32, z1 - 32, scaledText('AGENT HQ', 2), c('w3'));
   return { pc, ox: iso.ox, oy: iso.oy };
 }
 
 /** "COFFEE & CODE" chalkboard in a wooden frame, with a chalk cup and steam. */
 export function paintSignCoffee(len: number): CanvasAt {
-  const z0 = 60, z1 = 94;
+  const z0 = 66, z1 = 136;
   const { pc, iso } = leftPanel(len, z1 + 2);
-  const v0 = len * 0.12, v1 = len * 0.88;
+  const v0 = len * 0.1, v1 = len * 0.9;
   iso.faceU(0, v0, v1, z0, z1, (v, z) => {
     const dv = Math.min(v - v0, v1 - v) * 32, dz = Math.min(z - z0, z1 - z);
     if (dv < 1 || dz < 1) return c('d0');
-    if (dv < 3 || dz < 3) return z1 - z < 3 ? c('d3') : c('d2');
+    if (dv < 4 || dz < 4) return z1 - z < 4 ? c('d3') : c('d2');
     return c('n0');
   });
-  iso.textU(0, v1 - 6 / 32, z1 - 6, scaledText('COFFEE', 1), c('n5'));
-  iso.textU(0, v1 - 6 / 32, z1 - 15, scaledText('& CODE', 1), c('l0'));
-  // chalk cup with steam (lower left of the board)
-  iso.faceU(0, v0 + 4 / 32, v0 + 20 / 32, z0 + 3, z0 + 16, (v, z) => {
-    const s = (v - v0) * 32, t = z - z0;
-    if (t >= 4 && t <= 10 && (Math.abs(s - 7) < 0.6 || Math.abs(s - 15) < 0.6)) return c('n5');
-    if (Math.abs(t - 4) < 0.6 && s > 7 && s < 15) return c('n5');
-    if (Math.abs(t - 10) < 0.6 && s > 7 && s < 15) return c('n4');
-    if (Math.abs(Math.hypot(s - 5, t - 7.5) - 2) < 0.6 && s < 6.5) return c('n5');
-    if (t > 11 && t < 15 && (Math.abs(s - 9.5 - Math.sin(t) * 0.8) < 0.5 || Math.abs(s - 12.5 - Math.sin(t + 1) * 0.8) < 0.5)) return c('n3');
+  iso.textU(0, v1 - 8 / 32, z1 - 9, scaledText('COFFEE', 2), c('n5'));
+  iso.textU(0, v1 - 8 / 32, z1 - 25, scaledText('& CODE', 2), c('l0'));
+  // chalk cup with steam
+  iso.faceU(0, v0 + 22 / 32, v0 + 52 / 32, z0 + 5, z0 + 30, (v, z) => {
+    const s = (v - v0) * 32 - 22, t = z - z0 - 5;
+    if (t >= 3 && t <= 14 && (Math.abs(s - 6) < 0.8 || Math.abs(s - 20) < 0.8)) return c('n5');
+    if (Math.abs(t - 3) < 0.8 && s > 6 && s < 20) return c('n5');
+    if (Math.abs(t - 14) < 0.7 && s > 6 && s < 20) return c('n4');
+    if (Math.abs(Math.hypot(s - 4, t - 9) - 3) < 0.7 && s < 6) return c('n5');
+    if (Math.abs(t - 1) < 0.6 && s > 3 && s < 23) return c('n4');
+    if (t > 16 && t < 23 && (Math.abs(s - 10 - Math.sin(t * 0.8) * 1.2) < 0.6 || Math.abs(s - 15 - Math.sin(t * 0.8 + 1) * 1.2) < 0.6)) return c('n3');
     return 0;
   });
   return { pc, ox: iso.ox, oy: iso.oy };

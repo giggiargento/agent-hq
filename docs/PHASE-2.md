@@ -42,3 +42,15 @@ Proceso iterativo de render → captura → comparación con la referencia → c
 - **Interfaz**: Pixel UI Kit v2 (unidad de 2 px, bordes y biseles refinados, sombras que siguen la forma, títulos crema, banners con acento lateral, etiquetas legibles sin mayúsculas diminutas).
 
 Pendiente visual: el resplandor de alguna lámpara lava un poco a la ballenita de abajo; los globos quedan algo altos sobre las ballenitas sentadas; el sillón todavía es algo abstracto; faltan carteles de pared con checks como en la referencia.
+
+## Pase de arte 5 — más cerca del concepto (2026-11-29)
+Referencia: [docs/art/concept-reference.webp](art/concept-reference.webp). Capturas actualizadas en [docs/art/](art/).
+- **Ballenitas**: todas comparten el periwinkle de la mascota (`#7F9BE8`), con panza blanca, mejillas rosadas, ojos grandes con brillo y sonrisa; se distinguen solo por accesorios y nombre. El avatar de la UI usa los mismos colores.
+- **Escritorios**: la ballenita se sienta detrás, en silla azul oscuro; el monitor (extremo izquierdo, girado hacia ella) muestra el código verde/turquesa tanto a la ballenita como a la cámara; teclado y mouse de su lado; cada puesto con libros, lámpara o vela, planta y taza.
+- **Sala**: piso de pizarra azul-gris (sin madera), paredes de piedra azul oscura de 144 px, ventanales con ballena, ruinas y cardumen; corales dentro de la sala y en macetas sobre el alféizar; sin consola central (el Orchestrator usa un escritorio bajo los tableros); barra de café con barista; puffs violetas con ballenita lectora; bibliotecas a la derecha; ojo de buey con peces abajo.
+- **Tableros**: AGENT POD (agentes reales con punto de estado), MISSION LOG (casillas), ballena de neón, letrero WHALEMATE AGENT HQ y pizarra COFFEE & CODE, con texto 2× legible al zoom por defecto.
+- **Luz**: ambiente azul frío con muchos puntos cálidos (lámparas de escritorio, velas, bombillas colgantes del borde superior, guirnaldas), brillo turquesa suave de las pantallas en las caras.
+- **Cámara**: zoom por defecto un paso más cerca que el límite de alejamiento (×3 en ~1600 px); el límite de alejamiento no cambia.
+- **Globos**: blancos y redondeados con contorno oscuro e ícono de color (`</>`, check, lupa, lamparita…), mapeados a los estados reales; `zzz` al dormir.
+
+Pendiente frente al concepto: la baranda inferior es recta (no curva) y el ojo de buey no muestra un nivel inferior; los íconos de gráfico y destello del concepto no existen en el contrato de globos (se usan los actuales); la ballenita barista/lectora aparece solo cuando un agente ocioso elige ese lugar; los whales del concepto no tienen chorro (se mantiene por pedido previo de diseño).

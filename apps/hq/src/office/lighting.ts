@@ -8,7 +8,7 @@ import type { OfficeMode } from './contract';
 interface ModeLook { overlay: number; lamp: number; floor: number; wash: number; washColor: number; screens: number }
 
 const LOOKS: Record<OfficeMode, ModeLook> = {
-  working: { overlay: 0xfff8ee, lamp: 0.55, floor: 0.55, wash: 0, washColor: 0x000000, screens: 0.3 },
+  working: { overlay: 0xe9eeff, lamp: 0.6, floor: 0.6, wash: 0, washColor: 0x000000, screens: 0.16 },
   sandbox: { overlay: 0xbfeaf6, lamp: 0.42, floor: 0.3, wash: 0.06, washColor: 0x00b8d9, screens: 0.3 },
   rest: { overlay: 0x4560c0, lamp: 0.45, floor: 0.45, wash: 0, washColor: 0x000000, screens: 0 },
   stopped: { overlay: 0x86687e, lamp: 0.12, floor: 0.06, wash: 0, washColor: 0x000000, screens: 0.15 },
@@ -53,8 +53,8 @@ export class Lighting {
   }
 
   /** Tiny warm glow of a string-light bulb (follows the lamp intensity, twinkles softly). */
-  addBulb(x: number, y: number, tint = 0xffd27a): void {
-    const g = this.scene.add.image(x, y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setScale(0.16);
+  addBulb(x: number, y: number, tint = 0xffd27a, scale = 0.16): void {
+    const g = this.scene.add.image(x, y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(tint).setScale(scale);
     g.setData('ph', this.bulbGlows.length * 1.7);
     this.layer.add(g);
     this.bulbGlows.push(g);

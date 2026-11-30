@@ -134,14 +134,15 @@ const WHALE = [
   'o###ge######ge###oo.', 'o###ee######ee####o.', 'o#####s####s######o.', 'o######ssss#######o.',
   'fo###++++++++###of..', 'ffo#++++++++++#off..', '.fo#++++++++++#o....', '..oo++++++++++oo....', '....oooooooooo......'];
 const BODY: Record<string, [string, string]> = {
-  blue: ['#3D72F5', '#89B3F8'], teal: ['#00A3C4', '#7DDFF0'], lilac: ['#8A3FB0', '#C46BE0'], navy: ['#1939B7', '#89B3F8'], coral: ['#F27A2E', '#FFB347'],
+  // every whale shares the mascot periwinkle (matches the office sprites); variants are tiny shade shifts only
+  blue: ['#7F9BE8', '#B0C4F6'], teal: ['#7CA0E6', '#AEC8F5'], lilac: ['#8799EA', '#B6C2F7'], navy: ['#7591E2', '#A8BCF3'], coral: ['#829DE9', '#B3C6F6'],
 };
 export function WhaleAvatar({ body = 'blue', size = 40, sleeping = false }: { body?: string; size?: number; sleeping?: boolean }) {
   const [c, hi] = BODY[body] || BODY.blue;
   const rects: JSX.Element[] = [];
   WHALE.forEach((row, y) => [...row].forEach((ch, x) => {
     if (sleeping && (ch === 'w' || (y === 8 && (ch === 'g' || ch === 'e')))) return; // no spout, eyes closed
-    const fill = ch === '#' || ch === 'f' ? c : ch === 'h' ? hi : ch === '+' ? '#F5F8FF' : ch === 'o' || ch === 's' ? '#091A7A'
+    const fill = ch === '#' || ch === 'f' ? c : ch === 'h' ? hi : ch === '+' ? '#F5F8FF' : ch === 'o' || ch === 's' ? '#2A3A8E'
       : ch === 'e' ? '#0A0F2A' : ch === 'g' ? '#FFFFFF' : ch === 'w' ? '#7DDFF0' : null;
     if (fill) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={fill} />);
   }));

@@ -32,9 +32,9 @@ function icon(name: BubbleIcon): PixelCanvas {
       pc.rect(6, 11, 5, 1, c('n3')); pc.rect(6, 12, 5, 1, c('n2')); pc.rect(6, 13, 5, 1, c('n3')); pc.rect(7, 14, 3, 1, c('n2'));
       break;
     case 'code':
-      thick(pc, [5, 4, 1, 8, 5, 12], c('o4'));
-      thick(pc, [10, 4, 14, 8, 10, 12], c('o4'));
-      pc.line(9, 3, 6, 13, c('v2'));
+      thick(pc, [5, 4, 1, 8, 5, 12], c('p2'));
+      thick(pc, [10, 4, 14, 8, 10, 12], c('p2'));
+      pc.line(9, 3, 6, 13, c('p5'));
       break;
     case 'linear':
       // purple disc with three diagonal light stripes
@@ -169,12 +169,14 @@ export function ensureBubbleTexture(scene: Phaser.Scene, iconName: BubbleIcon, t
   const tw = text ? measure(text) : 0;
   const w = 4 + 16 + (text ? 3 + tw + 1 : 0) + 4, h = 22;
   const pc = new PixelCanvas(w, h + 4);
-  const fill = c('n5'), line = c('n1');
-  pc.rect(1, 1, w - 2, h - 2, fill);
-  pc.hline(2, w - 3, 0, line); pc.hline(2, w - 3, h - 1, line);
-  pc.vline(0, 2, h - 3, line); pc.vline(w - 1, 2, h - 3, line);
-  pc.set(1, 1, line); pc.set(w - 2, 1, line); pc.set(1, h - 2, line); pc.set(w - 2, h - 2, line);
-  pc.hline(2, w - 3, h - 2, c('n4'));
+  // white rounded speech bubble with a dark outline (concept art)
+  const fill = c('n6'), line = c('n0');
+  pc.rect(2, 1, w - 4, h - 2, fill); pc.rect(1, 2, w - 2, h - 4, fill);
+  pc.hline(3, w - 4, 0, line); pc.hline(3, w - 4, h - 1, line);
+  pc.vline(0, 3, h - 4, line); pc.vline(w - 1, 3, h - 4, line);
+  pc.set(1, 2, line); pc.set(2, 1, line); pc.set(w - 2, 2, line); pc.set(w - 3, 1, line);
+  pc.set(1, h - 3, line); pc.set(2, h - 2, line); pc.set(w - 2, h - 3, line); pc.set(w - 3, h - 2, line);
+  pc.hline(3, w - 4, h - 2, c('n5'));
   // tail
   const tx = 8;
   pc.rect(tx, h - 1, 4, 1, fill); pc.rect(tx + 1, h, 2, 1, fill); pc.set(tx + 1, h + 1, fill);

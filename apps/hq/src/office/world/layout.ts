@@ -42,7 +42,7 @@ export interface Room { id: string; floor: FloorPatch[]; props: PropPlacement[];
 export interface WallFeature {
   side: 'right' | 'left';  // right = along gx at gy=0, left = along gy at gx=0
   from: number; to: number; // tile coordinates along the wall
-  kind: 'window' | 'porthole' | 'screen-agent-pod' | 'screen-mission-log' | 'sign-hq' | 'sign-coffee';
+  kind: 'window' | 'porthole' | 'sign-whale' | 'screen-agent-pod' | 'screen-mission-log' | 'sign-hq' | 'sign-coffee';
 }
 
 export interface Lamp { gx: number; gy: number; z: number }
@@ -55,60 +55,65 @@ export interface OfficeLayout {
   hangingSigns: { sprite: string; gx: number; gy: number; z: number; id: string }[];
 }
 
-/**
- * A desk pod: desk (2x1) + monitor + chair + slot. The whale sits BEHIND the desk (NE side) facing the
- * camera (SW): the monitor stands on the left half, angled toward the viewer, so the face stays visible.
- */
-function deskPod(id: string, gx: number, gy: number, decor: string[], expansion = false): { props: PropPlacement[]; spot: Spot } {
+function deskPod(id: string, gx: number, gy: number, decor: string[], opts: { expansion?: boolean; ops?: boolean; left?: string[] } = {}): { props: PropPlacement[]; spot: Spot } {
   const props: PropPlacement[] = [
     { id, sprite: 'desk-basic', gx, gy, fw: 2, fd: 1 },
     // depthBias 17 = above all three depth strips of the 2x1 desk (otherwise a strip of desk top paints over the monitor)
     { id: `${id}-monitor`, sprite: 'monitor-off', gx, gy, z: 0, blocks: false, depthBias: 17 },
     { id: `${id}-chair`, sprite: 'chair-office', gx, gy: gy - 1, blocks: false, depthBias: -3, chairBack: 'rear-n' },
   ];
-  decor.forEach((d, i) => props.push({ sprite: d, gx: gx + 1, gy, blocks: false, depthBias: 2 + i, z: 0 }));
+  decor.forEach((d, i) => props.push({ sprite: d, gx: gx + 1, gy, blocks: false, depthBias: 18 + i, z: 0 }));
+  (opts.left ?? []).forEach((d, i) => props.push({ sprite: d, gx, gy, blocks: false, depthBias: 18 + i, z: 0 }));
   return {
     props,
-    spot: { id: `slot-${id}`, kind: 'desk_slot', gx, gy: gy - 1, face: 'sw', lift: 5, chair: `${id}-chair`, desk: id, expansion },
+    spot: { id: `slot-${id}`, kind: 'desk_slot', gx, gy: gy - 1, face: 'sw', lift: 5, chair: `${id}-chair`, desk: id, expansion: opts.expansion, ops: opts.ops },
   };
 }
 
-const pods = [
-  // every desk gets its own mix of decor (no two identical)
-  // three organic groups of desks pushed together in pairs (shared decor between them), not a strict grid
-  deskPod('desk-1', 5, 6, ['deco-books', 'deco-lamp', 'deco-papers']),
-  deskPod('desk-2', 7, 6, ['deco-plant', 'deco-mug', 'deco-plush']),
-  deskPod('desk-3', 10, 5, ['deco-fishbowl', 'deco-mug', 'deco-papers']),
-  deskPod('desk-4', 12, 5, ['deco-succulent', 'deco-lamp', 'deco-plush']),
-  deskPod('desk-5', 6, 9, ['deco-plant', 'deco-papers', 'deco-mug']),
-  deskPod('desk-6', 8, 9, ['deco-books', 'deco-lamp', 'deco-plush']),
-  deskPod('desk-7', 11, 8, ['deco-fishbowl', 'deco-plant', 'deco-papers']),
-];
-const expansionPod = deskPod('desk-8', 13, 8, ['deco-succulent', 'deco-plant'], true);
+/** Floor-level candle / lantern (warm light point). */
+const candle = (gx: number, gy: number): PropPlacement => ({ sprite: 'deco-candle', gx, gy, z: -19, blocks: false, depthBias: 1 });
 
-/** Shared decor around the desk groups: book stacks on the floor and plants at the group ends. */
+const pods = [
+  // three organic groups of desks pushed together in pairs, each desk cluttered and warm (books, a lamp or
+  // a candle jar, a plant, a mug), clear walkways between the groups
+  deskPod('desk-1', 5, 6, ['deco-books', 'deco-candle', 'deco-mug'], { left: ['deco-papers'] }),
+  deskPod('desk-2', 7, 6, ['deco-plant', 'deco-lamp', 'deco-mug'], { left: ['deco-plush'] }),
+  deskPod('desk-3', 10, 5, ['deco-books', 'deco-candle', 'deco-plush'], { left: ['deco-papers'] }),
+  deskPod('desk-4', 12, 5, ['deco-succulent', 'deco-lamp', 'deco-mug'], { left: ['deco-papers'] }),
+  deskPod('desk-5', 5, 10, ['deco-plant', 'deco-candle', 'deco-mug'], { left: ['deco-papers'] }),
+  deskPod('desk-6', 7, 10, ['deco-books', 'deco-lamp', 'deco-plush'], { left: ['deco-mug'] }),
+  deskPod('desk-7', 11, 8, ['deco-fishbowl', 'deco-candle', 'deco-mug'], { left: ['deco-papers'] }),
+];
+const expansionPod = deskPod('desk-8', 13, 8, ['deco-succulent', 'deco-candle', 'deco-mug'], { expansion: true });
+/** The Orchestrator works at a normal (more equipped) desk under the wall boards, no central console. */
+const opsPod = deskPod('desk-ops', 6, 2, ['deco-books', 'deco-lamp', 'deco-mug'], { ops: true, left: ['deco-papers'] });
+
+/** Shared decor around the desk groups: book stacks on the floor, plants and candles at the group ends. */
 const deskGroupDecor: PropPlacement[] = [
   { sprite: 'pot-plant-02', gx: 4, gy: 6 },
   { sprite: 'deco-books', gx: 9, gy: 6, z: -19, blocks: false, depthBias: 1 },
   { sprite: 'plant-coral-02', gx: 9, gy: 5 },
   { sprite: 'deco-books', gx: 14, gy: 5, z: -19, blocks: false, depthBias: 1 },
-  { sprite: 'pot-plant-01', gx: 5, gy: 9 },
-  { sprite: 'deco-books', gx: 10, gy: 9, z: -19, blocks: false, depthBias: 1 },
+  { sprite: 'pot-plant-01', gx: 4, gy: 10 },
+  { sprite: 'deco-books', gx: 9, gy: 10, z: -19, blocks: false, depthBias: 1 },
   { sprite: 'plant-coral-03', gx: 15, gy: 8 },
+  { sprite: 'plant-coral-01', gx: 8, gy: 2 },
+  candle(4, 7), candle(15, 5), candle(10, 10),
 ];
 
 export const OFFICE: OfficeLayout = {
-  cols: 18, rows: 14, wallHeight: 96,
+  cols: 18, rows: 14, wallHeight: 144,
   expansionZone: { x0: 13, y0: 7, x1: 15, y1: 9 },
   rooms: [
     {
       id: 'coffee',
-      floor: [{ kind: 'wood', x0: 0, y0: 0, x1: 4, y1: 5 }],
+      floor: [],
       props: [
         { sprite: 'coffee-shelf', gx: 0, gy: 1, fd: 3 },
         { sprite: 'coffee-bar', gx: 2, gy: 1, fd: 3 },
         { id: 'coffee-machine', sprite: 'coffee-machine', gx: 2, gy: 1, z: 20, blocks: false, depthBias: 2, interact: 'coffee' },
         { sprite: 'deco-mug', gx: 2, gy: 3, z: 20, blocks: false, depthBias: 2 },
+        { sprite: 'deco-candle', gx: 2, gy: 2, z: 1, blocks: false, depthBias: 3 },
         { sprite: 'stool', gx: 3, gy: 1, blocks: false, depthBias: -3 },
         { sprite: 'stool', gx: 3, gy: 2, blocks: false, depthBias: -3 },
         { sprite: 'stool', gx: 3, gy: 3, blocks: false, depthBias: -3 },
@@ -119,18 +124,16 @@ export const OFFICE: OfficeLayout = {
         { id: 'coffee-1', kind: 'coffee_spot', gx: 3, gy: 1, face: 'se', lift: 6 },
         { id: 'coffee-2', kind: 'coffee_spot', gx: 3, gy: 2, face: 'se', lift: 6 },
         { id: 'coffee-3', kind: 'coffee_spot', gx: 3, gy: 3, face: 'se', lift: 6 },
+        // barista spot behind the bar
+        { id: 'coffee-4', kind: 'coffee_spot', gx: 1, gy: 2, face: 'se', lift: 0 },
       ],
     },
     {
       id: 'ops-center',
-      floor: [{ kind: 'grate', x0: 4, y0: 0, x1: 9, y1: 4 }],
-      props: [
-        { sprite: 'ops-center-console', gx: 5, gy: 1, fw: 3, fd: 2 },
-        { id: 'ops-chair', sprite: 'chair-office', gx: 4, gy: 2, blocks: false, depthBias: -3, chairBack: 'rear-w' },
-        { sprite: 'pot-plant-02', gx: 4, gy: 0 },
-        { sprite: 'plant-seaweed-02', gx: 8, gy: 0, anim: { frames: ['plant-seaweed-02/0', 'plant-seaweed-02/1', 'plant-seaweed-02/2', 'plant-seaweed-02/3'], fps: 3 } },
-      ],
-      spots: [{ id: 'slot-ops', kind: 'desk_slot', gx: 4, gy: 2, face: 'se', lift: 5, chair: 'ops-chair', ops: true }],
+      floor: [],
+      props: [...opsPod.props, { sprite: 'pot-plant-02', gx: 4, gy: 0 },
+        { sprite: 'plant-seaweed-02', gx: 8, gy: 0, anim: { frames: ['plant-seaweed-02/0', 'plant-seaweed-02/1', 'plant-seaweed-02/2', 'plant-seaweed-02/3'], fps: 3 } }],
+      spots: [opsPod.spot],
     },
     {
       id: 'window-garden',
@@ -143,6 +146,10 @@ export const OFFICE: OfficeLayout = {
         { sprite: 'plant-coral-03', gx: 15, gy: 0 },
         { sprite: 'plant-seaweed-03', gx: 17, gy: 0, anim: { frames: ['plant-seaweed-03/0', 'plant-seaweed-03/1', 'plant-seaweed-03/2', 'plant-seaweed-03/3'], fps: 3 } },
         { sprite: 'plant-coral-04', gx: 17, gy: 1 },
+        // potted corals and a candle on the window sill
+        { sprite: 'pot-plant-01', gx: 10, gy: 0, z: 24, blocks: false, depthBias: -8 },
+        { sprite: 'plant-coral-02', gx: 13, gy: 0, z: 24, blocks: false, depthBias: -8 },
+        { sprite: 'deco-candle', gx: 16, gy: 0, z: 6, blocks: false, depthBias: -8 },
       ],
       spots: [],
     },
@@ -160,7 +167,7 @@ export const OFFICE: OfficeLayout = {
     },
     {
       id: 'library',
-      floor: [{ kind: 'wood', x0: 0, y0: 5, x1: 4, y1: 11 }, { kind: 'wood', x0: 15, y0: 2, x1: 18, y1: 8 }],
+      floor: [],
       props: [
         { sprite: 'plant-seaweed-01', gx: 0, gy: 5, anim: { frames: ['plant-seaweed-01/1', 'plant-seaweed-01/2', 'plant-seaweed-01/3', 'plant-seaweed-01/0'], fps: 3 } },
         { sprite: 'plant-coral-03', gx: 0, gy: 7 },
@@ -177,6 +184,8 @@ export const OFFICE: OfficeLayout = {
         { id: 'library-1', kind: 'library_spot', gx: 16, gy: 3, face: 'se', lift: 0 },
         { id: 'library-2', kind: 'library_spot', gx: 16, gy: 5, face: 'se', lift: 0 },
         { id: 'library-3', kind: 'library_spot', gx: 16, gy: 7, face: 'se', lift: 0 },
+        // a whale reading a book on a purple bean bag in the lounge
+        { id: 'library-4', kind: 'library_spot', gx: 4, gy: 11, face: 'se', lift: 5 },
       ],
     },
     {
@@ -189,15 +198,16 @@ export const OFFICE: OfficeLayout = {
         { sprite: 'shell', gx: 0, gy: 13 },
         { sprite: 'starfish', gx: 2, gy: 13, blocks: false, depthBias: -6 },
         { sprite: 'lounge-table', gx: 2, gy: 11 },
+        { sprite: 'deco-candle', gx: 2, gy: 11, z: -9, blocks: false, depthBias: 2 },
+        candle(0, 11), candle(5, 13),
         { sprite: 'plant-coral-01', gx: 5, gy: 11 },
       ],
       spots: [
         { id: 'rest-1', kind: 'rest_spot', gx: 1, gy: 12, face: 'se', lift: 5 },
         { id: 'rest-2', kind: 'rest_spot', gx: 3, gy: 13, face: 'se', lift: 5 },
-        { id: 'rest-3', kind: 'rest_spot', gx: 4, gy: 11, face: 'se', lift: 5 },
         { id: 'rest-4', kind: 'rest_spot', gx: 2, gy: 7, face: 'se', lift: 6 },
         { id: 'rest-5', kind: 'rest_spot', gx: 2, gy: 12, face: 'se', lift: 0 },
-        { id: 'rest-6', kind: 'rest_spot', gx: 5, gy: 13, face: 'sw', lift: 0 },
+        { id: 'rest-6', kind: 'rest_spot', gx: 5, gy: 12, face: 'sw', lift: 0 },
       ],
     },
     {
@@ -225,6 +235,7 @@ export const OFFICE: OfficeLayout = {
         { sprite: 'seat-pouf', gx: 15, gy: 10, blocks: false, depthBias: -3 },
         { sprite: 'plant-coral-04', gx: 17, gy: 13 },
         { sprite: 'pot-plant-02', gx: 12, gy: 13 },
+        candle(17, 10),
       ],
       spots: [
         { id: 'meet-1', kind: 'meeting_seat', gx: 13, gy: 11, face: 'se', lift: 4 },
@@ -242,26 +253,28 @@ export const OFFICE: OfficeLayout = {
         { sprite: 'aquarium', gx: 17, gy: 9 },
         { sprite: 'plant-seaweed-02', gx: 7, gy: 13, anim: { frames: ['plant-seaweed-02/2', 'plant-seaweed-02/3', 'plant-seaweed-02/0', 'plant-seaweed-02/1'], fps: 3 } },
         { sprite: 'pot-plant-01', gx: 4, gy: 4 },
+        { sprite: 'plant-coral-04', gx: 0, gy: 10 },
+        candle(11, 13),
       ],
       spots: [],
     },
   ],
   walls: [
-    { side: 'left', from: 0.4, to: 3.6, kind: 'sign-coffee' },
-    { side: 'left', from: 4.3, to: 7.7, kind: 'window' },
-    { side: 'left', from: 8.2, to: 11.8, kind: 'sign-hq' },
-    { side: 'left', from: 12.2, to: 13.8, kind: 'porthole' },
-    { side: 'right', from: 0.5, to: 1.5, kind: 'porthole' },
-    { side: 'right', from: 1.8, to: 4.8, kind: 'screen-agent-pod' },
-    { side: 'right', from: 5.0, to: 8.0, kind: 'screen-mission-log' },
-    { side: 'right', from: 8.5, to: 12.9, kind: 'window' },
-    { side: 'right', from: 13.3, to: 17.7, kind: 'window' },
+    { side: 'left', from: 0.3, to: 3.7, kind: 'sign-coffee' },
+    { side: 'left', from: 4.2, to: 7.8, kind: 'window' },
+    { side: 'left', from: 8.0, to: 12.2, kind: 'sign-hq' },
+    { side: 'left', from: 12.4, to: 13.8, kind: 'porthole' },
+    { side: 'right', from: 0.15, to: 1.45, kind: 'sign-whale' },
+    { side: 'right', from: 1.6, to: 5.8, kind: 'screen-agent-pod' },
+    { side: 'right', from: 6.0, to: 9.0, kind: 'screen-mission-log' },
+    { side: 'right', from: 9.3, to: 13.2, kind: 'window' },
+    { side: 'right', from: 13.5, to: 17.6, kind: 'window' },
   ],
   lamps: [
     // desk lamps hang over the monitor half of a desk, so the cord never crosses a seated whale's face
     // warm light pools in the aisles in front of the desks (lamps themselves are not drawn)
     { gx: 2.6, gy: 2.4, z: 74 }, { gx: 7, gy: 7.6, z: 70 }, { gx: 12, gy: 6.6, z: 70 },
-    { gx: 8, gy: 10.6, z: 70 }, { gx: 13, gy: 9.6, z: 70 }, { gx: 2.4, gy: 9, z: 74 },
+    { gx: 7, gy: 11.6, z: 70 }, { gx: 13, gy: 9.6, z: 70 }, { gx: 2.4, gy: 9, z: 74 },
     { gx: 2.8, gy: 12.4, z: 72 }, { gx: 15, gy: 12, z: 74 }, { gx: 11, gy: 2.4, z: 78 },
   ],
   hangingSigns: [{ id: 'sign-sandbox', sprite: 'sign-sandbox-off', gx: 10.6, gy: 3.2, z: 92 }],

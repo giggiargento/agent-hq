@@ -4,7 +4,7 @@
 import Phaser from 'phaser';
 import type { BubbleIcon, OfficeAgent, OfficeMode, OfficeOptions } from '../contract';
 import { generateAll, ensureWhaleAnims } from '../assets/index';
-import { buildFloor, buildWalls, paintAgentPod, paintMissionLog, paintSignCoffee, paintSignHq, type CanvasAt } from '../assets/tiles';
+import { buildFloor, buildWalls, paintAgentPod, paintMissionLog, paintSignCoffee, paintSignHq, paintSignWhale, type CanvasAt } from '../assets/tiles';
 import { ensureBubbleTexture } from '../assets/ui';
 import { buildLayout, OFFICE, type BuiltLayout, type PropPlacement, type Spot, type SpotKind } from '../world/layout';
 import { isoX, isoY } from '../world/iso';
@@ -156,7 +156,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   private interior!: Phaser.GameObjects.Layer;
   private porthole: Phaser.GameObjects.Sprite | null = null;
   private frameLayer!: Phaser.GameObjects.Layer;
-  private readonly frameImgs: { img: Phaser.GameObjects.Image; sx: number; sy: number }[] = [];
+  private readonly frameImgs: { img: Phaser.GameObjects.Image; sx: number; sy: number; dy: number }[] = [];
 
   /**
    * Interior shell: everything outside the room is the office's own shadowed interior (ceiling above the
@@ -188,8 +188,23 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     const add = (frame: string, sx: number, sy: number, flip = false) => {
       const img = this.add.image(0, 0, 'props', frame).setScrollFactor(0).setOrigin(0.5, 1).setTint(0x9aa8d8).setFlipX(flip);
       this.frameLayer.add(img);
-      this.frameImgs.push({ img, sx, sy });
+      this.frameImgs.push({ img, sx, sy, dy: 0 });
     };
+    // warm bulbs hanging from the top edge (only a short cord, a bulb and its glow)
+    if (!this.textures.exists('hang-bulb')) {
+      const pc = new PixelCanvas(7, 34);
+      pc.vline(3, 0, 25, rgba(P.n1));
+      pc.rect(2, 25, 3, 2, rgba(P.n2));
+      pc.rect(1, 27, 5, 5, rgba(P.l0)); pc.rect(2, 32, 3, 1, rgba(P.l1)); pc.set(2, 28, rgba(P.n6));
+      pc.set(1, 27, 0); pc.set(5, 27, 0);
+      this.textures.addCanvas('hang-bulb', pc.toCanvas());
+    }
+    for (const [sx, len] of [[0.06, 0], [0.24, 14], [0.47, 4], [0.7, 16], [0.9, 6]] as const) {
+      const bulb = this.add.image(0, 0, 'hang-bulb').setScrollFactor(0).setOrigin(0.5, 0);
+      const glow = this.add.image(0, 0, 'glow').setScrollFactor(0).setBlendMode(Phaser.BlendModes.ADD).setTint(0xffc46a).setAlpha(0.45);
+      this.frameLayer.add([glow, bulb]);
+      this.frameImgs.push({ img: bulb, sx, sy: 0, dy: -len * 2 }, { img: glow, sx, sy: 0, dy: 60 - len * 2 });
+    }
     add('coral-cluster-02', 0.04, 1.08);
     add('coral-cluster-01', 0.97, 1.08, true);
     add('plant-seaweed-02/1', 0.012, 0.62);
@@ -202,7 +217,7 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
   private layoutFrame(): void {
     const cam = this.cameras.main, w = cam.width, h = cam.height, z = cam.zoom;
     // constant on-screen size (as at 2x) so the framing never covers more of the room when zooming in
-    for (const f of this.frameImgs) f.img.setScale(2 / z).setPosition(w / 2 + (f.sx * w - w / 2) / z, h / 2 + (f.sy * h - h / 2) / z);
+    for (const f of this.frameImgs) f.img.setScale((f.img.texture.key === 'glow' ? 1 : 2) / z).setPosition(w / 2 + (f.sx * w - w / 2) / z, h / 2 + (f.sy * h + f.dy - h / 2) / z);
   }
 
   private readonly labelOrder: Whale[] = [];
@@ -339,18 +354,22 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
       if (f.kind === 'screen-mission-log') {
         img = this.addCanvasImage(this.wallsBack, 'screen-mission-log', paintMissionLog(len), wx, wy);
         this.makeClickable(img, () => this.bridge.options.onOpen('tasks'));
-        this.lighting.addScreen('mission-log', isoX(f.from + len / 2, 0.4), isoY(f.from + len / 2, 0.4) - 58, 0xffb347, 1.1);
+        this.lighting.addScreen('mission-log', isoX(f.from + len / 2, 0.4), isoY(f.from + len / 2, 0.4) - 76, 0xffb347, 1.2);
         this.lighting.setScreenOn('mission-log', true);
       } else if (f.kind === 'screen-agent-pod') {
         img = this.addCanvasImage(this.wallsBack, 'screen-agent-pod-0', paintAgentPod(len, []), wx, wy);
         this.agentPod = { img, sig: '', n: 0, len };
         this.makeClickable(img, () => this.bridge.options.onOpen('activity'));
-        this.lighting.addScreen('agent-pod', isoX(f.from + len / 2, 0.4), isoY(f.from + len / 2, 0.4) - 58, 0x39c2b0, 1.1);
+        this.lighting.addScreen('agent-pod', isoX(f.from + len / 2, 0.4), isoY(f.from + len / 2, 0.4) - 76, 0x00b8d9, 1.2);
         this.lighting.setScreenOn('agent-pod', true);
       } else if (f.kind === 'sign-hq') {
         this.addCanvasImage(this.wallsBack, 'sign-hq', paintSignHq(len), wx, wy);
-        this.lighting.addScreen('sign-hq', isoX(0.3, f.from + len / 2), isoY(0.3, f.from + len / 2) - 80, 0x5cb3ea, 1.0);
+        this.lighting.addScreen('sign-hq', isoX(0.3, f.from + len / 2), isoY(0.3, f.from + len / 2) - 106, 0x00b8d9, 1.1);
         this.lighting.setScreenOn('sign-hq', true);
+      } else if (f.kind === 'sign-whale') {
+        this.addCanvasImage(this.wallsBack, 'sign-whale', paintSignWhale(len), wx, wy);
+        this.lighting.addScreen('sign-whale', isoX(f.from + len / 2, 0.3), isoY(f.from + len / 2, 0.3) - 104, 0x00b8d9, 0.8);
+        this.lighting.setScreenOn('sign-whale', true);
       } else if (f.kind === 'sign-coffee') {
         this.addCanvasImage(this.wallsBack, 'sign-coffee', paintSignCoffee(len), wx, wy);
       }
@@ -454,6 +473,12 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
     if (p.sprite === 'ops-center-console') {
       this.lighting.addScreen('ops', isoX(p.gx - 0.3, p.gy + 1.4), isoY(p.gx - 0.3, p.gy + 1.4) - 40, 0x89b3f8, 0.35);
       this.lighting.setScreenOn('ops', true);
+    }
+    // small warm amber light points: desk lamps and candle jars
+    if (p.sprite === 'deco-lamp' || p.sprite === 'deco-candle') {
+      const lamp = p.sprite === 'deco-lamp';
+      const lu = lamp ? 0.63 : 0.84, lv = lamp ? 0.37 : 0.51, lz = 19.5 + (lamp ? 15 : 7) + (p.z ?? 0);
+      this.lighting.addBulb(isoX(p.gx + lu, p.gy + lv), isoY(p.gx + lu, p.gy + lv) - lz, 0xffb347, lamp ? 0.42 : 0.3);
     }
     if (p.id === 'approval-box') this.mailbox = imgs[0];
     if (p.interact) {
@@ -672,7 +697,8 @@ export class OfficeScene extends Phaser.Scene implements WhaleHost {
 
   private maxZoom(): number { return Math.max(3, this.minZoom() + 1); }
 
-  private fitZoom(): number { return this.minZoom(); }
+  /** Default zoom: one step closer than the zoom-out limit (immersive, like the concept art). */
+  private fitZoom(): number { return Math.min(this.minZoom() + 1, this.maxZoom()); }
 
   private fitCamera(center: boolean): void {
     const cam = this.cameras.main;
