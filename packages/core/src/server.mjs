@@ -13,6 +13,7 @@ import { syncLinearTickets, loadTicketDetail, setTicketState, TICKET_STATES } fr
 import { translatePlain, untranslated } from './plain.mjs';
 import { openLink } from './open-link.mjs';
 import { WORK_INTENT, sendWork, workThread, workIndex, reviewWork, documentIndex } from './work.mjs';
+import { worktreeSpec, worktreeInfo, readPreview, mergeWorktree, removeWorktree } from './worktree.mjs';
 import { generateDailyReport, readReports, dailyDue, dayOf } from './daily-report.mjs';
 import { planUsage, PLAN_WEEKLY_STOP } from './budget.mjs';
 import { syncPrs, nextPrToPropose, proposeReplies } from './github-prs.mjs';
@@ -48,9 +49,13 @@ export function startServer(cores, { port, onShutdown } = {}) {
   const background = (inst, label, fn) => {
     if (busy[inst]) return { started: false, busy: busy[inst] };
     busy[inst] = label;
-    fn().catch((e) => real.log(`[${label}] ${e.message}`)).finally(() => { busy[inst] = null; });
+    fn().catch((e) => real.log(`[${label}] ${e.message}`)).finally(() => { busy[inst] = null; if (inst === 'real' && /^work:/.test(label)) setTimeout(() => autoHousekeeping(), 1500); });
     return { started: true };
   };
+  /** Worktree specs of every agent that works on a branch, for a thread. */
+  const specsFor = (ref) => real.ws.agents.filter((a) => a.worktree).map((a) => worktreeSpec(real.ws, a, ref)).filter(Boolean);
+  const worktreeOf = (ref) => { for (const s of specsFor(ref)) { const i = worktreeInfo(s); if (i) return i; } return null; };
+  const workTasksBusy = (ref) => real.store.listTasks({ limit: 300 }).some((t) => t.intent === WORK_INTENT && t.input?.ref === ref && ['queued', 'running'].includes(t.status));
   /** Mutations that start work must match the current mode. */
   const workGate = (instName) => {
     const m = mode();
@@ -177,6 +182,14 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const html = readFileSync(LEGACY, 'utf8').replace('__AGENTCORE_TOKEN__', token);
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(html);
       }
+      // Prototype previews of an agent branch: /proto/<slug>/<page>.html (read-only, from the worktree folder).
+      const pm = req.method === 'GET' && p.match(/^\/proto\/([a-z0-9-]+)\/([\w.-]+\.html)$/);
+      if (pm) {
+        const spec = specsFor('ticket:' + pm[1]).find((x) => x.slug === pm[1]);
+        const buf = spec && readPreview(spec, pm[2]);
+        if (!buf) return json(res, 404, { error: 'no existe esa vista previa' });
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(buf);
+      }
       if (req.method === 'GET' && !p.startsWith('/api/')) return serveStatic(res, p);
 
       // ---------- reads
@@ -190,7 +203,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const week = real.store.one('SELECT COUNT(*) AS runs, COALESCE(SUM(cost_usd),0) AS costUsd, COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_creation_tokens),0) AS tokens FROM runs WHERE started_at >= ?', since);
         return json(res, 200, { plan: planUsage(real.store), stopAt: PLAN_WEEKLY_STOP, week });
       }
-      if (req.method === 'GET' && p === '/api/work') { const ref = url.searchParams.get('ref'); return json(res, 200, ref ? workThread(real, ref) : { threads: workIndex(real) }); }
+      if (req.method === 'GET' && p === '/api/work') { const ref = url.searchParams.get('ref'); return json(res, 200, ref ? { ...workThread(real, ref), worktree: worktreeOf(ref) } : { threads: workIndex(real) }); }
       if (req.method === 'GET' && p === '/api/docs') return json(res, 200, { docs: documentIndex(real) });
       if (req.method === 'GET' && p === '/api/daily') return json(res, 200, { entries: readReports(real.ws.root), generating: busy.real === 'daily-report', last: real.store.getFlag('daily.last') || null });
       if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, proposed: real.store.getFlag('github.proposed') || {}, syncing: prsBusy || busy.real === 'rabbit-replies' });
@@ -303,6 +316,17 @@ export function startServer(cores, { port, onShutdown } = {}) {
       if ((m = p.match(/^\/api\/tickets\/([A-Za-z][A-Za-z0-9]*-\d+)\/state$/))) { // Giggi changes the state in Linear (her own action from the app)
         if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' });
         try { return json(res, 200, await setTicketState(real, knowledgeOf(real), m[1].toUpperCase(), body.state)); } catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (p === '/api/work/merge' || p === '/api/work/discard') {
+        const ref = String(body.ref || '');
+        const spec = specsFor(ref).find((x) => worktreeInfo(x));
+        if (!spec) return json(res, 404, { error: 'este hilo no tiene rama de prototipo' });
+        if (workTasksBusy(ref)) return json(res, 409, { error: 'hay un agente trabajando en este hilo: esperá que termine' });
+        try {
+          const r = p.endsWith('merge') ? mergeWorktree(spec) : removeWorktree(spec);
+          real.store.emit(p.endsWith('merge') ? 'worktree.merged' : 'worktree.discarded', { agentId: spec.agentId, payload: { ref, branch: spec.branch, by: 'human', ...r } });
+          return json(res, 200, r);
+        } catch (e) { return json(res, 400, { error: e.message }); }
       }
       if (p === '/api/work/review') { try { return json(res, 200, reviewWork(real, body.ref, body)); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (p === '/api/docs/delete') {

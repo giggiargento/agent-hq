@@ -10,6 +10,8 @@ import { systemPrompt, taskPrompt } from './prompt.mjs';
 import { resolveModel } from './models.mjs';
 import { checkBudget, handleLimitError } from './budget.mjs';
 import { now } from './store.mjs';
+import { worktreeSpec, ensureWorktree, commitWorktree } from './worktree.mjs';
+import { WORK_INTENT } from './work.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const MCP_SERVER = resolve(here, '../../mcp/src/server.mjs');
@@ -70,6 +72,16 @@ export async function executeTask({ ws, store, task, log = () => {}, signal }) {
   store.updateTask(task.id, { status: 'running', startedAt: now(), model, attemptsInc: true });
   store.setLive(agent.id, 'thinking', null, task.id);
 
+  // Work turns of an agent with `worktree`: its own branch/folder of the repo, the only place it can write.
+  let wt = null;
+  if (!ws.sandbox && task.intent === WORK_INTENT && agent.worktree && task.input?.ref) {
+    try { wt = ensureWorktree(worktreeSpec(ws, agent, task.input.ref)); }
+    catch (e) { log(`[worktree] ${e.message}`); store.updateTask(task.id, { status: 'failed', error: `no pude crear la rama de trabajo: ${String(e.stderr || e.message).slice(0, 200)}`, finishedAt: now() }); return { ok: false }; }
+  }
+  const team = task.intent === WORK_INTENT ? ws.agents.filter((a) => a.id !== agent.id && (store.getOverride(`agent.${a.id}.enabled`) ?? a.enabled !== false))
+    .map((a) => ({ id: a.id, name: a.name, does: String(a.objective || '').trim().split(/\.\s/)[0].slice(0, 160) })) : null;
+  const promptTask = task.intent === WORK_INTENT ? { ...task, input: { ...task.input, team, worktree: wt && { dir: wt.dir, branch: wt.branch, build: wt.build, previewDir: wt.previewDir } } } : task;
+
   const runDir = join(ws.runtime.dataDir, 'runs');
   mkdirSync(runDir, { recursive: true });
   const sandbox = !!ws.sandbox;
@@ -77,13 +89,14 @@ export async function executeTask({ ws, store, task, log = () => {}, signal }) {
     AGENTCORE_WORKSPACE: ws.root, AGENTCORE_DATA_DIR: ws.runtime.dataDir,
     AGENTCORE_AGENT_ID: agent.id, AGENTCORE_TASK_ID: task.id, AGENTCORE_RUN_ID: runId,
     ...(sandbox ? { AGENTCORE_SANDBOX: '1', AGENTCORE_KNOWLEDGE_ROOT: ws.knowledgeRoot } : {}),
+    ...(wt ? { AGENTCORE_WRITE_ROOT: wt.dir } : {}),
   };
   const mcpConfigPath = join(runDir, `${runId}.mcp.json`);
   writeFileSync(mcpConfigPath, JSON.stringify({ mcpServers: { agentcore: { type: 'stdio', command: process.execPath, args: [MCP_SERVER], env } } }, null, 2));
   const settingsPath = writeRunSettings({ outDir: runDir, name: runId, deny: [...(ws.policy?.guard?.permissionsDeny || []), ...(agent.tools?.deny || [])] });
   // Sandbox: no corporate repos, no connectors, no shell. Only the agentcore MCP (isolated store + knowledge).
   const cwdId = sandbox ? null : task.cwd || agent.cwd;
-  const cwd = sandbox ? join(ws.runtime.dataDir, 'workdir') : (cwdId && pathById(ws, cwdId)) || ws.root;
+  const cwd = sandbox ? join(ws.runtime.dataDir, 'workdir') : wt ? wt.dir : (cwdId && pathById(ws, cwdId)) || ws.root;
   mkdirSync(cwd, { recursive: true });
   const addDirs = sandbox ? [] : (agent.readPaths || []).map((id) => pathById(ws, id)).filter(Boolean).filter((p) => p !== cwd);
   // Big connector results (Linear documents, attachments) are saved under <claude config>/projects/<session>/tool-results/.
@@ -97,9 +110,9 @@ export async function executeTask({ ws, store, task, log = () => {}, signal }) {
   const r = await runClaude({
     bin: claude.path, claudeConfigDir: ws.runtime.claudeConfigDir, cwd, model,
     maxTurns: agent.maxTurns || 30, settingsPath, mcpConfigPath, addDirs,
-    allowedTools: sandbox ? ['mcp__agentcore__*', 'ToolSearch'] : allowedToolsFor(effectiveAgent), permissionMode: 'dontAsk',
+    allowedTools: sandbox ? ['mcp__agentcore__*', 'ToolSearch'] : wt ? [...allowedToolsFor(effectiveAgent), 'Write', 'Edit', 'MultiEdit', ...(wt.build ? [`Bash(${wt.build}:*)`, `Bash(${wt.build})`] : [])] : allowedToolsFor(effectiveAgent), permissionMode: 'dontAsk',
     appendSystemPrompt: (sandbox ? '# SANDBOX\nEstás en un entorno de PRUEBA aislado. Todos los datos son ficticios y están rotulados [PRUEBA]. No tenés acceso a sistemas ni datos reales.\n\n' : '') + systemPrompt({ ws, agent: effectiveAgent }),
-    prompt: taskPrompt({ task }), extraEnv: env, signal,
+    prompt: taskPrompt({ task: promptTask }), extraEnv: env, signal,
     timeoutMs: Math.min(20, Math.max(5, agent.maxTurns || 30)) * 60_000,
     onEvent: (ev) => {
       const l = liveFromEvent(ev);
@@ -109,6 +122,10 @@ export async function executeTask({ ws, store, task, log = () => {}, signal }) {
     },
   });
 
+  if (wt) {
+    try { const h = commitWorktree(wt, `${agent.name}: ${String(task.input?.instruction || task.intent).split('\n')[0]}`); if (h) { store.emit('worktree.committed', { agentId: agent.id, taskId: task.id, payload: { ref: task.input.ref, branch: wt.branch, commit: h } }); log(`[worktree] ${wt.branch} ${h}`); } }
+    catch (e) { log(`[worktree] commit: ${e.message}`); }
+  }
   const rec = toRunRecord(r);
   rec.cacheCreationTokens = r.result?.usage?.cache_creation_input_tokens;
   if (r.init?.apiKeySource && !/none/i.test(r.init.apiKeySource)) {

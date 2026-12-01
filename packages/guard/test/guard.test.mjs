@@ -54,3 +54,14 @@ test('hook process: deny JSON on stdout + audit line', () => {
   assert.match(JSON.parse(stopped.stdout).hookSpecificOutput.permissionDecisionReason, /kill switch/);
   assert.ok(existsSync(join(data, 'STOP')));
 });
+
+test('file writes only inside the worktree the core gave the agent', () => {
+  const policy = { guard: { deny: [] } };
+  const root = 'E:/Whalemate/Producto/Discovery/agent-worktrees/discovery-engine-dev-1';
+  const w = (file_path, writeRoot) => evaluate({ toolName: 'Edit', toolInput: { file_path }, policy, writeRoot }).decision;
+  assert.equal(w(`${root}/prototypes/_src/proto/app.js`, root), 'allow');
+  assert.equal(w('E:/Whalemate/Producto/Discovery/Discovery Engine/prototypes/x.html', root), 'deny');
+  assert.equal(w(`${root}-evil/x.js`, root), 'deny');
+  assert.equal(w(`${root}/../../x.js`, root), 'deny');
+  assert.equal(w(`${root}/x.js`, null), 'deny');
+});

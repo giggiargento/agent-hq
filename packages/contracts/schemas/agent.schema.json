@@ -3,46 +3,117 @@
   "$id": "agentcore/v1/agent",
   "title": "AgentSpec",
   "type": "object",
-  "required": ["apiVersion", "id", "name", "objective", "triggers"],
+  "required": [
+    "apiVersion",
+    "id",
+    "name",
+    "objective",
+    "triggers"
+  ],
   "additionalProperties": false,
   "properties": {
-    "apiVersion": { "const": "agentcore/v1" },
-    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}$" },
-    "name": { "type": "string" },
-    "enabled": { "type": "boolean", "default": true },
-    "phase": { "type": "string", "description": "Free label, e.g. mvp, phase-2" },
-    "objective": { "type": "string" },
-    "instructions": { "type": "string" },
-    "instructionsFile": { "type": "string" },
+    "apiVersion": {
+      "const": "agentcore/v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "phase": {
+      "type": "string",
+      "description": "Free label, e.g. mvp, phase-2"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "instructions": {
+      "type": "string"
+    },
+    "instructionsFile": {
+      "type": "string"
+    },
     "triggers": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["on", "intent"],
+        "required": [
+          "on",
+          "intent"
+        ],
         "additionalProperties": false,
         "properties": {
-          "on": { "type": "string", "pattern": "^(sensor|cron|event|decision):.+$" },
-          "when": { "type": "string", "description": "Natural-language or expression filter applied to the trigger payload" },
-          "intent": { "type": "string" },
-          "priority": { "type": "integer", "minimum": 0, "maximum": 100, "default": 50 },
-          "model": { "type": "string", "description": "Model for tasks created by this trigger" },
-          "cwd": { "type": "string", "description": "Path id from workspace paths.read to run in (e.g. for project skills)" }
+          "on": {
+            "type": "string",
+            "pattern": "^(sensor|cron|event|decision):.+$"
+          },
+          "when": {
+            "type": "string",
+            "description": "Natural-language or expression filter applied to the trigger payload"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 50
+          },
+          "model": {
+            "type": "string",
+            "description": "Model for tasks created by this trigger"
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Path id from workspace paths.read to run in (e.g. for project skills)"
+          }
         }
       }
     },
-    "responsibilities": { "type": "array", "items": { "type": "string" } },
-    "limits": { "type": "array", "items": { "type": "string" } },
-    "doneCriteria": { "type": "array", "items": { "type": "string" } },
+    "responsibilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "doneCriteria": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "skills": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "when"],
+        "required": [
+          "name",
+          "when"
+        ],
         "additionalProperties": false,
         "properties": {
-          "name": { "type": "string" },
-          "when": { "type": "string" },
-          "constraints": { "type": "string" }
+          "name": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          },
+          "constraints": {
+            "type": "string"
+          }
         }
       }
     },
@@ -50,31 +121,114 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "allow": { "type": "array", "items": { "type": "string" } },
-        "deny": { "type": "array", "items": { "type": "string" } }
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
-    "connectors": { "type": "array", "items": { "type": "string" } },
-    "readPaths": { "type": "array", "items": { "type": "string" }, "description": "Ids from workspace paths.read" },
-    "writePaths": { "type": "array", "items": { "type": "string" }, "description": "Ids from workspace paths.write" },
+    "connectors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "readPaths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids from workspace paths.read"
+    },
+    "writePaths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ids from workspace paths.write"
+    },
     "actions": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["class"],
+        "required": [
+          "class"
+        ],
         "additionalProperties": false,
         "properties": {
-          "class": { "type": "string" },
-          "level": { "enum": ["A0", "A1", "A2", "A3", "A4"] },
-          "description": { "type": "string" }
+          "class": {
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "A0",
+              "A1",
+              "A2",
+              "A3",
+              "A4"
+            ]
+          },
+          "description": {
+            "type": "string"
+          }
         }
       }
     },
-    "canDelegateTo": { "type": "array", "items": { "type": "string" } },
-    "model": { "type": "string" },
-    "maxTurns": { "type": "integer", "minimum": 1, "maximum": 200 },
-    "dailyRunBudget": { "type": "integer", "minimum": 0 },
-    "dailyCostBudgetUsd": { "type": "number", "minimum": 0 },
-    "cwd": { "type": "string", "description": "Default path id from workspace paths.read to run in" }
+    "canDelegateTo": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "model": {
+      "type": "string"
+    },
+    "maxTurns": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    },
+    "dailyRunBudget": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "dailyCostBudgetUsd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "cwd": {
+      "type": "string",
+      "description": "Default path id from workspace paths.read to run in"
+    },
+    "worktree": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Work turns run in a core-made git worktree of this repo (own branch per thread); the only place the agent can write.",
+      "properties": {
+        "repo": {
+          "type": "string",
+          "description": "id of a workspace path"
+        },
+        "build": {
+          "type": "string",
+          "description": "Command the agent may run to rebuild (e.g. python prototypes/_src/build.py)"
+        },
+        "previewDir": {
+          "type": "string",
+          "description": "Folder with .html pages Giggi can preview in the app"
+        }
+      },
+      "required": [
+        "repo"
+      ]
+    }
   }
 }

@@ -1,5 +1,6 @@
 // Documents agents write (write_document) shown inside the app: chips in work threads, a viewer popup and the "Documentos" tab.
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { get, post } from '../api/client';
 import { Empty } from '../ui/kit';
 import { Md } from '../ui/Md';
@@ -24,7 +25,7 @@ export function DocViewer({ path, onClose, onDeleted }: { path: string; onClose:
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, [onClose]);
   const title = content?.match(/^#\s+(.+)$/m)?.[1] || docName(path);
   const copy = () => content && navigator.clipboard?.writeText(content).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
-  return (
+  return createPortal(
     <div className="drawer-bg doc-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <aside className="drawer px-frame thick" role="dialog" aria-label={title} style={{ width: 'min(900px, 100%)' }}>
         <div className="row"><b className="grow">{title}</b><button className="btn sm" onClick={copy} disabled={!content}>{copied ? '✓ Copiado' : 'Copiar'}</button><button className="btn sm" onClick={() => removeDoc(path, title).then((ok) => { if (ok) { onDeleted?.(); onClose(); } }).catch((e) => setErr(e.message))} data-tip="Borrar el documento">Borrar</button><button className="btn sm" onClick={onClose} aria-label="Cerrar">✕</button></div>
@@ -32,7 +33,8 @@ export function DocViewer({ path, onClose, onDeleted }: { path: string; onClose:
           {err ? <span style={{ color: 'var(--coral)' }}>{err}</span> : content == null ? <span className="mute">Cargando…</span> : <Md text={content} />}
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

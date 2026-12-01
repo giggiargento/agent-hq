@@ -425,3 +425,9 @@ a, .lnk { color: var(--c-sky-d); }
 .md-tbl th { background: rgba(255, 226, 122, .45); font-weight: 800; }
 .doc-bg { z-index: 70; }
 .doc-chip { display: inline-flex; align-items: center; gap: 4px; margin: 4px 6px 0 0; }
+
+.bubble.handoff { background: #eef3ff; border-style: dashed; }
+.proto-card { margin: 6px 0; padding: 8px 10px; }
+.drawer.proto-view { width: min(1280px, 100%); height: 92vh; max-height: 92vh; }
+.drawer.proto-view iframe { flex: 1 1 auto; width: 100%; margin-top: 8px; border: 2px solid rgba(90, 60, 40, .35); background: #fff; }
+.drawer.proto-view > iframe { flex-shrink: 1; }

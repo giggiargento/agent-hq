@@ -2,6 +2,7 @@
 import { Store, now, hash } from '../../core/src/store.mjs';
 import { loadWorkspace } from '../../core/src/workspace.mjs';
 import { Knowledge } from '../../core/src/knowledge.mjs';
+import { handoffWork } from '../../core/src/work.mjs';
 import { resolveLevel, graduationSuggestion } from '../../core/src/policy.mjs';
 import { canEscalate, resolveModel } from '../../core/src/models.mjs';
 
@@ -52,6 +53,18 @@ export const TOOLS = {
     run(ctx, a) {
       return ctx.store.listTasks({ status: a.status, agentId: a.agentId, limit: a.limit || 30 })
         .map((t) => ({ id: t.id, agentId: t.agentId, intent: t.intent, status: t.status, priority: t.priority, createdBy: t.createdBy, output: t.output?.summary }));
+    },
+  },
+
+  pass_to: {
+    description: 'Dentro de un hilo de trabajo (ticket), le pasa el siguiente paso a otro agente del equipo. Corre solo, en el mismo hilo, y Giggi lo ve. Usalo cuando tu parte terminó y lo que sigue no necesita una decisión de Giggi.',
+    inputSchema: S({ agentId: str('Agente que sigue (id)'), instruction: str('Qué tiene que hacer, concreto y autosuficiente') }, ['agentId', 'instruction']),
+    run(ctx, a) {
+      const isEnabled = (ag) => { const ov = ctx.store.getOverride(`agent.${ag.id}.enabled`); return ov === undefined ? ag.enabled !== false : ov === true; };
+      const t = handoffWork({ store: ctx.store, knowledge: ctx.knowledge, isEnabled }, {
+        fromTask: ctx.store.getTask(ctx.taskId), fromAgent: ctx.agent, toAgent: ctx.ws.agents.find((x) => x.id === a.agentId), instruction: a.instruction,
+      });
+      return { taskId: t?.id, to: a.agentId, note: 'Queda en cola y arranca solo cuando termines.' };
     },
   },
 

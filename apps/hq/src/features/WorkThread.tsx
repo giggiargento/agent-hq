@@ -5,9 +5,10 @@ import { get, post, type Decision, type Snapshot } from '../api/client';
 import { DecisionCard, Linkify, type Act } from './common';
 import { Md } from '../ui/Md';
 import { DocChips } from './Docs';
+import { ProtoPanel, type WorktreeInfo } from './Proto';
 
-interface Turn { id: string; agentId: string; message: string; status: string; reply: string | null; docs?: string[]; error: string | null; createdAt: string; finishedAt: string | null }
-interface Thread { ref: string; turns: Turn[]; decisions: Decision[]; review: { status: 'approved' | 'changes'; note?: string; at: string } | null }
+interface Turn { id: string; agentId: string; from?: string | null; message: string; status: string; reply: string | null; docs?: string[]; error: string | null; createdAt: string; finishedAt: string | null }
+interface Thread { ref: string; turns: Turn[]; decisions: Decision[]; review: { status: 'approved' | 'changes'; note?: string; at: string } | null; worktree?: WorktreeInfo | null }
 
 /** The right agent for a ticket, from its title tags ([UX], [DS], [FE], [QA]…); falls back to the Orquestador. */
 export function suggestAgent(title: string, agents: Snapshot['agents']) {
@@ -56,7 +57,9 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText,
       </div>
       {th?.turns.map((t) => (
         <div key={t.id} style={{ marginBottom: 6 }}>
-          <div className="bubble me small"><b>Vos → {names[t.agentId] || t.agentId}:</b> <Linkify text={t.message} /></div>
+          {t.from
+            ? <div className="bubble small handoff"><b>{names[t.from] || t.from} → {names[t.agentId] || t.agentId}:</b> <Linkify text={t.message} /></div>
+            : <div className="bubble me small"><b>Vos → {names[t.agentId] || t.agentId}:</b> <Linkify text={t.message} /></div>}
           <div className="bubble small" style={{ marginTop: 4, maxWidth: '100%' }}>
             <b>{names[t.agentId] || t.agentId}:</b>{' '}
             {t.reply ? <Md text={t.reply} /> : t.status === 'running' ? <span className="mute">trabajando… (puede tardar unos minutos)</span>
@@ -67,6 +70,7 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText,
           </div>
         </div>
       ))}
+      {th?.worktree && <ProtoPanel wt={th.worktree} refId={refId} names={names} act={act} busy={busy} reload={load} />}
       {!!th?.decisions.length && <>
         <div className="small mute" style={{ margin: '4px 0' }}>Lo que propone (aprobalo acá; se aplica solo lo que aprobás):</div>
         {th.decisions.map((d) => <DecisionCard key={d.id} d={d} instance="real" act={(fn, ok) => act(() => fn().then((x) => { load(); return x; }), ok)} compact={false} />)}
