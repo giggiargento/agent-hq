@@ -2,7 +2,8 @@
 // (newest entry on top; earlier entries are never edited). Read-only sources: local git and GitHub via `gh` (no LLM),
 // then ONE Haiku run with read-only Linear + Granola connector tools to compose the report.
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { itemsFromLlm } from './sensors.mjs';
 
@@ -12,6 +13,10 @@ const DEFAULTS = {
   repos: [
     { name: 'Discovery Engine', path: 'E:/Whalemate/Producto/Discovery/Discovery Engine', github: 'Whalemate/discovery-engine' },
     { name: 'whalemate-ui', path: 'E:/Whalemate/Producto/whalemate-ui', github: 'Whalemate/whalemate-ui' },
+    { name: 'whalemate-admin-new', path: 'E:/Whalemate/Producto/whalemate-admin-new', github: 'Whalemate/whalemate-admin-new' },
+    { name: 'whalemate-training', path: 'E:/Whalemate/Producto/whalemate-training', github: 'Whalemate/whalemate-training' },
+    { name: 'Agent HQ (app de agentes)', path: 'C:/Users/Giggi/Documents/agent-core' },
+    { name: 'product-os (configuración de Agent HQ)', path: 'E:/Whalemate/Producto/product-os' },
   ],
 };
 const FILE = (root) => join(root, 'knowledge', 'daily-reports.md');
@@ -34,8 +39,9 @@ async function gitCommits(repo, email, since, until) {
   if (!existsSync(repo.path)) return { repo: repo.name, error: 'repo no encontrado' };
   try {
     // -03:00 = Buenos Aires; the whole previous business day up to the start of today.
-    const out = await run('git', ['log', '--all', `--author=${email}`, `--since=${since}T00:00:00-03:00`, `--until=${until}T00:00:00-03:00`, '--format=%h%x09%s%x09%D'], repo.path);
-    return { repo: repo.name, commits: out.split('\n').filter(Boolean).map((l) => { const [sha, subject, refs] = l.split('\t'); return { sha, subject, refs }; }) };
+    // Full message: Giggi's commits often list every change in the body, not the subject.
+    const out = await run('git', ['log', '--all', `--author=${email}`, `--since=${since}T00:00:00-03:00`, `--until=${until}T00:00:00-03:00`, '--format=%h%x1f%D%x1f%B%x1e'], repo.path);
+    return { repo: repo.name, commits: out.split('\x1e').map((x) => x.trim()).filter(Boolean).map((l) => { const [sha, refs, msg] = l.split('\x1f'); return { sha, refs, message: String(msg || '').trim().slice(0, 1500) }; }) };
   } catch (e) { return { repo: repo.name, error: e.message }; }
 }
 
@@ -57,6 +63,36 @@ async function githubPrs(repos, since) {
     const nodes = (o) => (JSON.parse(o).data?.search?.nodes || []).filter((p) => p?.number).map(slim);
     return { touchedSinceYesterday: nodes(touched), myOpenPrs: nodes(open) };
   } catch (e) { return { error: e.message }; }
+}
+
+/** Giggi's own Claude / Claude Code sessions that day (local transcripts): her requests per project + artifacts she created.
+ *  Catches work that leaves no commit (decks for Fede, artifacts, reviews). Free: plain file read, no LLM. */
+export function claudeSessions(fromIso, toIso) {
+  const base = join(homedir(), '.claude', 'projects');
+  if (!existsSync(base)) return { error: 'sin sesiones locales' };
+  const out = [];
+  for (const proj of readdirSync(base)) {
+    const dir = join(base, proj);
+    let files = [];
+    try { files = readdirSync(dir).filter((f) => f.endsWith('.jsonl')).map((f) => join(dir, f)).filter((f) => statSync(f).mtime.toISOString() >= fromIso); } catch { continue; }
+    const asks = [], artifacts = new Set();
+    for (const f of files) {
+      for (const line of readFileSync(f, 'utf8').split('\n')) {
+        if (!line.includes('"timestamp"')) continue;
+        let e; try { e = JSON.parse(line); } catch { continue; }
+        if (!(e.timestamp >= fromIso && e.timestamp < toIso)) continue;
+        const c = e.message?.content;
+        if (e.type === 'user' && !e.isMeta) {
+          const txt = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b.type === 'text').map((b) => b.text).join(' ') : '';
+          const t = txt.replace(/<[^>]+>[\s\S]*?<\/[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+          if (t.length > 12 && !t.startsWith('[') && !/^(sí|si|ok|dale|listo|gracias)\b/i.test(t)) asks.push(t.slice(0, 180));
+        }
+        if (Array.isArray(c)) for (const b of c) if (b.type === 'tool_use' && b.name === 'Artifact' && b.input?.title) artifacts.add(String(b.input.title));
+      }
+    }
+    if (asks.length || artifacts.size) out.push({ project: proj.replace(/^[A-Z]--/, '').replace(/-/g, '/'), asks: asks.slice(-25), artifactsCreated: [...artifacts] });
+  }
+  return out;
 }
 
 export function readReports(root, limit = 15) {
@@ -85,7 +121,12 @@ export async function generateDailyReport(core, { today = dayOf() } = {}) {
     Promise.all(cfg.repos.map((r) => gitCommits(r, cfg.authorEmail, ayer, today))),
     githubPrs(cfg.repos, ayer),
   ]);
-  const unavailable = [...git.filter((g) => g.error).map((g) => `Git (${g.repo})`), ...(gh.error ? ['GitHub'] : [])];
+  const unavailable = [...git.filter((g) => g.error && g.error !== 'repo no encontrado').map((g) => `Git (${g.repo})`), ...(gh.error ? ['GitHub'] : [])];
+  // What Giggi approved from Agent HQ that day (tickets created in Linear, replies posted on GitHub): free, from the local store.
+  const from = new Date(`${ayer}T03:00:00Z`).toISOString(), to = new Date(`${today}T03:00:00Z`).toISOString();
+  const approved = core.store.listDecisions({ status: 'approved', limit: 200 })
+    .filter((d) => d.resolvedAt >= from && d.resolvedAt < to && d.applyStatus === 'applied')
+    .map((d) => ({ action: d.actionClass, title: d.title, ...(d.proposedAction?.args?.pr ? { pr: d.proposedAction.args.pr } : {}) }));
   const items = await itemsFromLlm(core.ws, core.store, {
     id: 'daily-report', model: 'haiku', maxTurns: 14,
     tools: ['mcp__claude_ai_Linear__list_issues', 'mcp__claude_ai_Linear__list_comments', 'mcp__claude_ai_Granola__search_meetings', 'mcp__claude_ai_Granola__get_meetings'],
@@ -94,6 +135,10 @@ export async function generateDailyReport(core, { today = dayOf() } = {}) {
       'Fuentes ya leídas (JSON): commits de Giggi de ayer y PRs de GitHub.',
       `GIT: ${JSON.stringify(git)}`,
       `GITHUB: ${JSON.stringify(gh)}`,
+      `APROBADO POR GIGGI DESDE AGENT HQ ESE DÍA (ya aplicado): ${JSON.stringify(approved)}`,
+      `SESIONES DE CLAUDE DE GIGGI ESE DÍA (sus pedidos por proyecto y artifacts creados; sirven para detectar trabajo sin commit, como presentaciones, revisiones o decks): ${JSON.stringify(claudeSessions(from, to))}`,
+      'En "ayer" una línea por cambio concreto (no una sola línea por commit): si el cuerpo de un commit lista varios cambios, desglosalos agrupando por pantalla o tema (máximo ~12 líneas en total), con el ticket si aparece. Sumá presentaciones/artifacts y revisiones que surjan de las sesiones.',
+      'Incluí en "ayer" TODOS los repos con commits (también Agent HQ y product-os: son la app de agentes que Giggi está construyendo para su trabajo; resumí sus commits en 1 o 2 líneas por tema, en palabras de producto), los tickets creados en Linear y las respuestas a CodeRabbit publicadas (agrupadas por PR).',
       `Además, solo lectura: (1) Linear: mcp__claude_ai_Linear__list_issues con assignee "me" y updatedAt desde ${ayer} para ver issues que cambiaron de estado o tuvieron comentarios de Giggi ayer (usá list_comments solo si hace falta, máximo 5 issues);`,
       'y list_issues con assignee "me" para las que hoy están "In Progress" o "Todo" con prioridad 1 o 2.',
       `(2) Granola: mcp__claude_ai_Granola__search_meetings de ${ayer} a ${today} y get_meetings de las relevantes, para decisiones, pedidos y próximos pasos que involucren a Giggi.`,
