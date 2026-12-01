@@ -30,7 +30,7 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText 
   const [err, setErr] = useState('');
   const timer = useRef<number | undefined>(undefined);
   const load = () => get<Thread>(`/api/work?ref=${encodeURIComponent(refId)}`, 'real').then((t) => { setTh(t); return t; }).catch(() => null);
-  useEffect(() => { setTh(null); setText(firstText); setAgentId(suggestAgent(title, snap.agents)); load(); }, [refId]);
+  useEffect(() => { setTh(null); setText(firstText); setAgentId(suggestAgent(title, snap.agents)); load().then((t) => { if (t?.turns.length) setText(''); }); }, [refId]);
   const busy = !!th?.turns.some((t) => RUNNING.has(t.status));
   useEffect(() => { window.clearInterval(timer.current); if (busy) timer.current = window.setInterval(load, 5000); return () => window.clearInterval(timer.current); }, [busy]);
   useEffect(() => { const last = th?.turns.at(-1); if (last && agentId === suggestAgent(title, snap.agents)) setAgentId(last.agentId); }, [th?.turns.length]);
@@ -59,6 +59,7 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText 
             <b>{names[t.agentId] || t.agentId}:</b>{' '}
             {t.reply ? <Linkify text={t.reply} /> : t.status === 'running' ? <span className="mute">trabajando… (puede tardar unos minutos)</span>
               : t.status === 'queued' ? <span className="mute">en cola, arranca en un momento</span>
+              : t.status === 'paused_budget' ? <span className="mute">frenado: {names[t.agentId] || t.agentId} llegó a su límite de corridas de hoy. Probá con otro agente o subile el límite en Equipo.</span>
               : <span style={{ color: 'var(--coral)' }}>{t.error || t.status}</span>}
           </div>
         </div>
