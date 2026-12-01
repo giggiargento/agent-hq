@@ -86,6 +86,9 @@ export async function executeTask({ ws, store, task, log = () => {}, signal }) {
   const cwd = sandbox ? join(ws.runtime.dataDir, 'workdir') : (cwdId && pathById(ws, cwdId)) || ws.root;
   mkdirSync(cwd, { recursive: true });
   const addDirs = sandbox ? [] : (agent.readPaths || []).map((id) => pathById(ws, id)).filter(Boolean).filter((p) => p !== cwd);
+  // Big connector results (Linear documents, attachments) are saved under <claude config>/projects/<session>/tool-results/.
+  // Claude only lets agents read inside added dirs; the guard still blocks everything there except tool-results/.
+  if (!sandbox && ws.runtime.claudeConfigDir) addDirs.push(join(ws.runtime.claudeConfigDir, 'projects'));
   const skillsOff = new Set((agent.skills || []).filter((s) => store.getOverride(`agent.${agent.id}.skill.${s.name}.enabled`) === false).map((s) => s.name));
   const effectiveAgent = { ...agent, skills: (agent.skills || []).filter((s) => !skillsOff.has(s.name)) };
 
