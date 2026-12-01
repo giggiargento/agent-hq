@@ -29,5 +29,7 @@ if (-not (Test-Up)) {
 
 if ($NoBrowser) { exit 0 }
 # Prefer an app-like window (Edge --app); fall back to the default browser.
-$edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-if ($edge) { Start-Process $edge -ArgumentList "--app=$url", '--window-size=1600,960' } else { Start-Process $url }
+# Chrome first: links from the app (Linear, GitHub) then open in Giggi's Chrome, where she is signed in.
+$browser = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe",
+  "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($browser) { Start-Process $browser -ArgumentList "--app=$url", '--window-size=1600,960' } else { Start-Process $url }
