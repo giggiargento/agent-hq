@@ -100,8 +100,8 @@ export async function generateDailyReport(core, { today = dayOf() } = {}) {
       'Si una fuente falla o no responde, agregala a "unavailable" y seguí con las demás. No inventes nada.',
       'Devolvé UN solo item: id = "daily", summary = "daily", data = { "ayer": [..], "hoy": [..], "bloqueos": [..], "unavailable": [..] } con strings cortos:',
       '- ayer: una línea por tarea (juntá varios commits de la misma tarea), con ticket o PR, ej. "InfoButton sin hover gris: PR #110 contra staging (DEV-5066)".',
-      '- hoy: lo que sigue: PRs con review pendiente o cambios pedidos, issues en curso, pedidos de reuniones con fecha cercana.',
-      `- bloqueos: solo algo concreto (PR esperando review hace más de 2 días al ${today}, issue bloqueada, dependencia de otra persona: decí de quién). Si no hay, [].`,
+      '- hoy: máximo 6 líneas. Juntá en UNA línea los PRs con comentarios de CodeRabbit por responder (ej. "Responder comentarios de CodeRabbit: PR #105, #108, #109"). Una línea por PR con cambios pedidos por una persona (decí quién), issues en curso (agrupadas) y pedidos de reuniones con fecha cercana. Sin contar threads ni detalles técnicos. No incluyas reuniones de rutina (daily) sin pedidos concretos.',
+      `- bloqueos: SOLO si Giggi depende de otra persona: PR abierto esperando review humana hace más de 2 días al ${today} sin ninguna review humana (decí de quién se espera si se sabe), issue en estado bloqueado, o dependencia explícita de alguien. Cambios pedidos o comentarios de CodeRabbit NO son bloqueos (son trabajo de Giggi). Si no hay, [].`,
       'Español neutro, bullets cortos, sin primera persona hacia el lector, sin preguntas, sin ofrecimientos.',
     ].join('\n'),
   });
