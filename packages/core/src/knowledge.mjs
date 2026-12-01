@@ -1,6 +1,6 @@
 // Workspace knowledge: typed entities (markdown + YAML frontmatter, defined by entities.yaml) and free documents.
 // Every write records provenance (agent, task, run, timestamp) for traceability.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
 import YAML from 'yaml';
 
@@ -106,6 +106,19 @@ export class Knowledge {
   readDocument(path) {
     const file = this.safePath(path.replace(/^knowledge[\\/]/, ''));
     return existsSync(file) ? readFileSync(file, 'utf8') : null;
+  }
+
+  docExists(path) {
+    try { return existsSync(this.safePath(path.replace(/^knowledge[\\/]/, ''))); } catch { return false; }
+  }
+
+  /** Deletes one markdown document (only .md inside the knowledge root). */
+  deleteDocument(path) {
+    if (!/\.md$/.test(path)) throw new Error('solo documentos .md');
+    const file = this.safePath(path.replace(/^knowledge[\\/]/, ''));
+    if (!existsSync(file)) return false;
+    unlinkSync(file);
+    return true;
   }
 
   listDocuments(folder) {

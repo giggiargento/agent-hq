@@ -305,6 +305,13 @@ export function startServer(cores, { port, onShutdown } = {}) {
         try { return json(res, 200, await setTicketState(real, knowledgeOf(real), m[1].toUpperCase(), body.state)); } catch (e) { return json(res, 400, { error: e.message }); }
       }
       if (p === '/api/work/review') { try { return json(res, 200, reviewWork(real, body.ref, body)); } catch (e) { return json(res, 400, { error: e.message }); } }
+      if (p === '/api/docs/delete') {
+        try {
+          const ok = knowledgeOf(real).deleteDocument(String(body.path || ''));
+          if (ok) real.store.emit('document.deleted', { payload: { path: body.path, by: 'human' } });
+          return json(res, 200, { deleted: ok });
+        } catch (e) { return json(res, 400, { error: e.message }); }
+      }
       if (p === '/api/open') { try { return json(res, 200, openLink(body.url)); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (p === '/api/prs/sync') { refreshPrs(); return json(res, 202, { started: true }); }
       if (p === '/api/plain/translate') {

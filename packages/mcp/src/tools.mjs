@@ -145,7 +145,7 @@ export const TOOLS = {
   },
 
   write_document: {
-    description: 'Guarda un documento markdown dentro del conocimiento del workspace (resúmenes, guiones, auditorías). Es la única forma de escribir archivos.',
+    description: 'Guarda un documento markdown dentro del conocimiento del workspace (resúmenes, guiones, auditorías). Es la única forma de escribir archivos. Con la misma carpeta y nombre SOBREESCRIBE el documento: usalo para corregir uno existente en vez de crear otro.',
     inputSchema: S({ folder: str('Carpeta dentro de knowledge/ (ej. digests, research/prep, design-system/audits)'), name: str('Nombre del archivo sin extensión'), content: str('Markdown') }, ['folder', 'name', 'content']),
     run(ctx, a) {
       const path = ctx.knowledge.writeDocument({ ...a, provenance: prov(ctx) });
