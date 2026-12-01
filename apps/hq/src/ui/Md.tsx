@@ -1,6 +1,6 @@
 // Tiny markdown renderer for ticket descriptions and agent replies: headings, bullets, numbered lists, **bold**, `code`.
 // Ticket keys stay clickable (Linkify). No HTML is injected.
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Linkify } from '../features/common';
 
 function inline(text: string): ReactNode[] {
@@ -14,6 +14,18 @@ function inline(text: string): ReactNode[] {
   }
   if (last < text.length) out.push(<Linkify key={i++} text={text.slice(last)} />);
   return out;
+}
+
+/** Text an agent prepared for Giggi to paste somewhere (message, comment): shown as a block with a Copy button. */
+function CopyBlock({ text }: { text: string }) {
+  const [ok, setOk] = useState(false);
+  const copy = () => navigator.clipboard?.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1500); });
+  return (
+    <div className="md-copy">
+      <button className="btn sm" onClick={copy}>{ok ? '✓ Copiado' : 'Copiar'}</button>
+      <pre>{text}</pre>
+    </div>
+  );
 }
 
 export function Md({ text, className = '' }: { text: string; className?: string }) {
@@ -30,8 +42,15 @@ export function Md({ text, className = '' }: { text: string; className?: string 
   const clean = String(text || '')
     .replace(/<(issue|user|project|document)\b[^>]*\blabel="([^"]+)"[^>]*?\/?>(?:[^<]*<\/\1>)?/g, '$2')
     .replace(/<\/?[a-z][^>]*>/gi, '');
+  let fence: string[] | null = null;
   for (const raw of clean.split('\n')) {
     const line = raw.trimEnd();
+    if (/^\s*```/.test(line)) {
+      if (fence) { blocks.push(<CopyBlock key={blocks.length} text={fence.join('\n').trim()} />); fence = null; }
+      else { flush(); fence = []; }
+      continue;
+    }
+    if (fence) { fence.push(raw); continue; }
     if (/^\s*\|.*\|\s*$/.test(line)) {
       if (/^\s*\|[\s:|-]+\|\s*$/.test(line)) continue; // separator row
       if (!table) { flush(); table = []; }
@@ -46,6 +65,7 @@ export function Md({ text, className = '' }: { text: string; className?: string 
     else if (!line.trim()) flush();
     else { flush(); blocks.push(<p key={blocks.length}>{inline(line)}</p>); }
   }
+  if (fence) blocks.push(<CopyBlock key={blocks.length} text={(fence as string[]).join('\n').trim()} />);
   flush();
   return <div className={`md ${className}`}>{blocks.map((b, i) => <Fragment key={i}>{b}</Fragment>)}</div>;
 }

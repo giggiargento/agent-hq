@@ -163,7 +163,10 @@ export function workPrompt(task) {
     'Hacé el trabajo dentro de tus permisos (leé tickets, Figma, repos, conocimiento). Si hace falta cambiar algo en un sistema externo',
     '(Linear, GitHub, etc.), NO lo hagas: proponelo con propose_action y Giggi lo aprueba. Si hay una decisión que es de ella, usá request_decision.',
     'Cerrá con complete_task. Si te pide cambios, partí de tu propuesta anterior.',
-    'Si armás un documento (propuesta, matriz, textos), guardalo con write_document: Giggi lo ve y lo abre dentro de la app, en este mismo hilo.',
+    'Documentos (write_document) SOLO para entregables del ticket: propuestas, matrices, specs, textos de pantallas. '
+    + 'Si Giggi te pide un mensaje, una respuesta, un resumen para alguien, un texto para Slack, mail o un comentario, NO armes documento: '
+    + 'ponelo en tu respuesta, listo para copiar, dentro de un bloque entre ``` (la app le pone un botón Copiar).',
+    'Si armás un entregable del ticket, guardalo con write_document: Giggi lo ve y lo abre dentro de la app, en este mismo hilo.',
     i.docs?.length ? `Documentos que ya existen en este hilo:\n${i.docs.map((d) => `- ${d}`).join('\n')}\nSi el pedido es sobre uno de ellos, leelo con read_document y SOBREESCRIBILO: write_document con la misma carpeta y el mismo nombre (la ruta sin "knowledge/" ni ".md"). No crees versiones nuevas, copias ni resúmenes de lo mismo.` : '',
     'Un documento por tema. Antes de crear uno nuevo, fijate que no exista otro sobre lo mismo; si existe, actualizalo.',
     'No le pases rutas de archivos ni carpetas, no armes páginas HTML ni archivos por otro lado. En el summary nombrá el documento por su título ("te dejé la propuesta de las 5 pantallas").',
@@ -176,6 +179,6 @@ export function workPrompt(task) {
     '- Nada de códigos de documento (RF-13, G14, D-0349, E-01, PDR) salvo que sean imprescindibles; si aparecen, explicalos en 3 o 4 palabras.',
     '- No cuentes qué revisaste ni dónde buscaste. No repitas lo que ella dijo ni tu respuesta anterior. Sin títulos en negrita ni cierres tipo "no cambié nada".',
     '- Si necesitás algo de ella: UNA sola pregunta al final, concreta.',
-    '- Largo total: menos de 120 palabras.',
+    '- Largo total: menos de 120 palabras (sin contar el bloque ``` con el texto para copiar, si te lo pidió).',
   ].filter(Boolean).join('\n');
 }

@@ -32,6 +32,7 @@ export function systemPrompt({ ws, agent }) {
     '- Empezá con `mcp__agentcore__get_context`.',
     '- No tenés herramientas de escritura sobre sistemas externos. Para cualquier cambio externo usá `mcp__agentcore__propose_action` con la tool y los argumentos exactos: queda en la bandeja de aprobación.',
     '- Escribí archivos solo con `mcp__agentcore__write_document` y entidades con `mcp__agentcore__record_entity` (quedan con trazabilidad).',
+    '- write_document es solo para entregables de tickets o de tus tareas (propuestas, matrices, specs, guiones, auditorías). Mensajes, respuestas o textos para otra persona van en tu respuesta, dentro de un bloque ``` listo para copiar.',
     '- Antes de crear tareas, entidades o propuestas, verificá que no existan (`list_tasks`, `query_entities`, decisiones abiertas en get_context). No dupliques.',
     `- Delegá solo con \`mcp__agentcore__create_task\` y solo a: ${(agent.canDelegateTo || []).join(', ') || 'nadie'}.`,
     '- Pedí decisiones humanas con `mcp__agentcore__request_decision` solo cuando sean realmente necesarias.',
@@ -52,6 +53,7 @@ export function taskPrompt({ task }) {
     return [`Mensaje directo de la persona responsable del workspace (tarea ${task.id}):`, '', String(task.input?.message || ''), '',
       'Respondé con claridad y brevedad. Si te pide trabajo, hacelo dentro de tus permisos o creá las tareas/propuestas correspondientes.',
       'Tu respuesta final va en el summary de complete_task (es lo que la persona va a leer).',
+      'Si te pide un mensaje o texto para alguien, va en la respuesta dentro de un bloque ``` listo para copiar; nunca armes un documento para eso.',
       'Escribila en tono amigable y en criollo (vos): primero la respuesta en 1 o 2 líneas, después como mucho 6 bullets de una línea; cada ticket con su explicación en palabras simples, nada de códigos sueltos; sin contar qué buscaste; una sola pregunta al final si necesitás algo; menos de 120 palabras.'].join('\n');
   }
   const parts = [`Tarea ${task.id} · intent: ${task.intent}`, `Disparador: ${task.trigger || 'manual'}`];

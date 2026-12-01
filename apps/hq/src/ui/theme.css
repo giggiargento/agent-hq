@@ -442,3 +442,7 @@ a, .lnk { color: var(--c-sky-d); }
 .bell-item:hover { background: rgba(255, 226, 122, .35); }
 .bell-item.unread { background: rgba(120, 170, 255, .14); }
 .bell-item.unread b::before { content: '● '; color: var(--coral, #e0644f); }
+
+.md-copy { position: relative; margin: 6px 0 10px; background: #fffdf7; border: 1px dashed rgba(90, 60, 40, .4); padding: 8px 10px; }
+.md-copy pre { margin: 0; white-space: pre-wrap; font: inherit; line-height: 1.5; padding-right: 70px; }
+.md-copy .btn { position: absolute; top: 6px; right: 6px; }
