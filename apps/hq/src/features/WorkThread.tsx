@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { get, post, type Decision, type Snapshot } from '../api/client';
 import { DecisionCard, Linkify, type Act } from './common';
+import { Md } from '../ui/Md';
 
 interface Turn { id: string; agentId: string; message: string; status: string; reply: string | null; error: string | null; createdAt: string; finishedAt: string | null }
 interface Thread { ref: string; turns: Turn[]; decisions: Decision[]; review: { status: 'approved' | 'changes'; note?: string; at: string } | null }
@@ -55,9 +56,9 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText,
       {th?.turns.map((t) => (
         <div key={t.id} style={{ marginBottom: 6 }}>
           <div className="bubble me small"><b>Vos → {names[t.agentId] || t.agentId}:</b> <Linkify text={t.message} /></div>
-          <div className="bubble small pre" style={{ marginTop: 4 }}>
+          <div className="bubble small" style={{ marginTop: 4, maxWidth: '100%' }}>
             <b>{names[t.agentId] || t.agentId}:</b>{' '}
-            {t.reply ? <Linkify text={t.reply} /> : t.status === 'running' ? <span className="mute">trabajando… (puede tardar unos minutos)</span>
+            {t.reply ? <Md text={t.reply} /> : t.status === 'running' ? <span className="mute">trabajando… (puede tardar unos minutos)</span>
               : t.status === 'queued' ? <span className="mute">en cola, arranca en un momento</span>
               : t.status === 'paused_budget' ? <span className="mute">frenado: {names[t.agentId] || t.agentId} llegó a su límite de corridas de hoy. Probá con otro agente o subile el límite en Equipo.</span>
               : <span style={{ color: 'var(--coral)' }}>{t.error || t.status}</span>}

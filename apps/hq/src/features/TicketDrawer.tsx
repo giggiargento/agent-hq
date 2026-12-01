@@ -4,6 +4,7 @@ import { get, post, type Snapshot } from '../api/client';
 import { Linkify, type Act } from './common';
 import { usePlain, Untranslated } from './plain';
 import { WorkThread } from './WorkThread';
+import { Md } from '../ui/Md';
 
 export interface TicketLite { key: string; title: string; state?: string; assignee?: string; priority?: number; cycle?: { number: number; name: string; startsAt: string; endsAt: string }; url?: string; team?: string; initiative?: string }
 const PRIO = ['Sin prioridad', 'Urgente', 'Alta', 'Media', 'Baja'];
@@ -71,9 +72,9 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
         </div>
         {t.url && <a href={t.url} target="_blank" rel="noreferrer" className="btn sm" style={{ alignSelf: 'flex-start', margin: '8px 0' }}>Abrir en Linear ↗</a>}
 
-        {on && plainBody && <><div className="label">En idioma Giggi</div><div className="px-inset dbody small pre"><Linkify text={plainBody} /></div></>}
+        {on && plainBody && <><div className="label">En idioma Giggi</div><div className="px-inset dbody small"><Md text={plainBody} /></div></>}
         <div className="label">{on && plainBody ? 'Original (técnico)' : 'Descripción y comentarios'}</div>
-        <div className="px-inset dbody small">{body || <span className="mute">Todavía no se cargó el detalle de este ticket.</span>}</div>
+        <div className="px-inset dbody small">{body ? <Md text={body} /> : <span className="mute">Todavía no se cargó el detalle de este ticket.</span>}</div>
         <div className="row small mute" style={{ margin: '6px 0' }}>
           <span className="grow">{loading ? 'Leyendo desde Linear… (1 ejecución Haiku)' : detailAt ? `Cargado ${new Date(detailAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</span>
           {real && <button className="btn sm" disabled={loading} onClick={loadDetail} data-tip="Lee descripción y últimos comentarios con el conector de Linear (1 ejecución Haiku, solo lectura)">{detailAt ? 'Recargar detalle' : 'Cargar detalle desde Linear'}</button>}
