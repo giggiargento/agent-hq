@@ -40,7 +40,8 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
   useEffect(() => setState(t.state || ''), [t.key, t.state]);
   const changeState = (next: string) => { if (next === state) return; const prev = state; setState(next); setSaving(true);
     act(() => post(`/api/tickets/${t.key}/state`, { state: next }).then((r) => { onChanged(); return r; }).catch((e) => { setState(prev); throw e; }).finally(() => setSaving(false)), `${t.key} → ${next} en Linear`); };
-  const inProgress = /^(In Progress|In Review|Release)$/i.test(state);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+  const inProgress =/^(In Progress|In Review|Release)$/i.test(state);
   const { on } = usePlain();
   const detailAt = entity?.data?.detailAt;
   const rawBody = (entity?.body || '').trim();
