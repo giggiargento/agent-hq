@@ -14,6 +14,7 @@ import { usePlanUsage } from '../features/PlanUsage';
 import { DailyPanel } from '../features/DailyPanel';
 import { DocsPanel } from '../features/Docs';
 import { InitiativesPanel } from '../features/Initiatives';
+import { NotesPopup, PomodoroPopup, SoundsPopup, PomodoroChip } from '../features/Desk';
 import { NotificationBell, type Notif } from '../features/Notifications';
 import { PlainToggle, usePlain, Untranslated } from '../features/plain';
 
@@ -45,9 +46,12 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
   const [panelAgent, setPanelAgent] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<string | undefined>(undefined);
   const [ticket, setTicket] = useState<Ticket | null>(null);
+  const [desk, setDesk] = useState<'notes' | 'pomodoro' | 'sounds' | null>(null);
+  useEffect(() => { const f = (e: Event) => setDesk((e as CustomEvent).detail); window.addEventListener('hq:office', f); return () => window.removeEventListener('hq:office', f); }, []); // clock, window, cat picture
   const openAgent = (id: string, t?: string) => { setPanelTab(t); setPanelAgent(id); setMenu(null); };
   /** Bell / Windows notification clicked: go where Giggi has to look. */
   const openNotif = (n: Notif) => {
+    if (n.kind === 'reminder' || n.kind === 'pomodoro') { setDesk('pomodoro'); return; }
     if (n.ref?.startsWith('ticket:')) { window.dispatchEvent(new CustomEvent('hq:open-ticket', { detail: n.ref.slice(7) })); return; }
     setTicket(null);
     setTab(n.kind === 'daily' ? 'daily' : 'inbox');
@@ -131,6 +135,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
         <span className="h2">Whalemate Agent HQ</span>
         <span className="small mute">{snap?.workspace.name || 'conectando…'}</span>
         <span style={{ flex: 1 }} />
+        <PomodoroChip onOpen={() => setDesk('pomodoro')} />
         <NotificationBell events={events} onOpen={openNotif} />
         <PlainToggle />
         <button className="btn ghost sm" onClick={() => setStripOpen((v) => !v)} data-tip="Mostrar/ocultar la oficina (tecla i)" aria-pressed={stripOpen}>{stripOpen ? 'Ocultar oficina' : 'Mostrar oficina'} <kbd>i</kbd></button>
@@ -227,6 +232,9 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
           {menuOpen && (
             <div className="px-frame thick menu" onClick={() => setMenuOpen(false)}>
               {([['activity', 'Actividad (corridas de agentes)'], ['agents', 'Equipo'], ['usage', 'Consumo'], ['knowledge', 'Conocimiento'], ['settings', 'Ajustes']] as const).map(([id, l]) => <button key={id} className="side-item" onClick={() => setMenu(id)}>{l}</button>)}
+              <button className="side-item" onClick={() => setDesk('notes')}>📝 Notas</button>
+              <button className="side-item" onClick={() => setDesk('pomodoro')}>🐱 Pomodoro y recordatorios</button>
+              <button className="side-item" onClick={() => setDesk('sounds')}>🪟 Sonidos ambientales</button>
               <a className="side-item" href="?office=station">Oficina isométrica</a>
             </div>
           )}
@@ -237,6 +245,9 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
         <button className="btn ghost icon sm" onClick={onQuit} data-tip="Cerrar Agent HQ" aria-label="Cerrar Agent HQ"><Icon name="close" size={14} /></button>
       </footer>
 
+      {desk === 'notes' && <NotesPopup onClose={() => setDesk(null)} />}
+      {desk === 'pomodoro' && <PomodoroPopup onClose={() => setDesk(null)} />}
+      {desk === 'sounds' && <SoundsPopup onClose={() => setDesk(null)} />}
       {ticket && snap && <TicketDrawer ticket={ticket} snap={snap} names={names} initiativeTitle={(inits || []).find((i) => i.id === ticket.initiative)?.title} act={act} onClose={() => setTicket(null)} onChanged={load}
         onOpenInitiative={() => { setTab('initiatives'); setTicket(null); }} />}
 

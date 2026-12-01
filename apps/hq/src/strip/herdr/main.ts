@@ -33,7 +33,7 @@ const PIZZA_CHAT = ["🍕", "nom", "pizza!", "🍕", "best day", "nom nom"];
 const CODE = ["#7fd1b9", "#f2b866", "#9aa8ff", "#e88fb0"];
 const CONFETTI = ["#e05252", "#e0b43d", "#58b368", "#3d8be0", "#9b6bdc", "#e05c8c"];
 // Pictures on the wall; some have something to say.
-const PICTURES = [["pic-boat", "SHIP IT"], ["pic-cat"], ["pic-rocket", "LGTM"], ["pic-rainbow"], ["pic-heart", "BE KIND TO\nYOUR AGENTS"], ["pic-sun"], ["pic-duck", "push --force?\nno."], ["pic-pizza"]];
+const PICTURES = [["pic-cat"], ["pic-boat", "SHIP IT"], ["pic-rocket", "LGTM"], ["pic-rainbow"], ["pic-heart", "BE KIND TO\nYOUR AGENTS"], ["pic-sun"], ["pic-duck", "push --force?\nno."], ["pic-pizza"]];
 // What fills the wall either side of the room when the strip is wide, in this order.
 const WALL_FURNITURE = ["bookshelf", "fishtank", "claw", "vending", "fridge", "arcade", "lemontree", "printer", "snackcart", "coatrack", "armchair", "globe", "bonsai", "teatable", "catbox", "palm"];
 const HANGING = ["hang-ivy", "hang-pink"];
@@ -101,6 +101,7 @@ export default class Office extends View {
     this.desk = {}; // address -> desk index, kept while the agent lives
     this.who = {}; // address -> which coworker they are, kept while the agent lives
     this.at = {}; // walker -> { spot, x, y, fromX, until, dur, face }
+    this.pins = {}; // Whalemate: address -> { x, y, status } where Giggi dropped someone
     this.seen = {}; // address -> what we knew last render: { status, who }
     this.idleSince = {};
     this.blockedSince = {};
@@ -314,6 +315,12 @@ export default class Office extends View {
       const ring = Math.floor(k / 2) * 20 * S;
       place[a.address] = { spot: pizzaHere ? "pizza" : "cooler", x: left ? hub.left - ring : hub.right + ring, y: g.floorY, face: left ? 1 : -1 };
     });
+    // Whalemate: someone Giggi dragged stays there until their status changes.
+    for (const a of here) {
+      const pin = this.pins[a.address];
+      if (pin && pin.status !== a.status) delete this.pins[a.address];
+      else if (pin) place[a.address] = { spot: "pinned", x: pin.x, y: pin.y, face: pin.face ?? 1 };
+    }
     // At a desk you're in the chair beside it.
     for (const a of here) {
       const d = g.deskPos(this.desk[a.address]);
@@ -400,12 +407,9 @@ export default class Office extends View {
       name: a.space_name, status: a.status, title: a.title || a.tab_name || a.space_name,
     }));
     const blockedNow = list.some((a) => a.status === "blocked");
-    const specials = [
-      (x) => D.incidentSign(x + 12, 16, winH, Math.floor((now - this.incident) / DAY), blockedNow),
-      (x) => D.portrait(x + 18, 10, winH + 6, star && (turns.get(star.address) ?? 0) > 0
-        ? { who: this.who[star.address], name: star.space_name } : null),
-      ...(remotes.length ? [(x) => D.videoWall(x + 4, 12, winH + 4, remotes)] : []),
-    ];
+    // Whalemate: no incident sign or employee portrait (felt bolted on); the wall is windows, plants and one cat picture.
+    const specials = [...(remotes.length ? [(x) => D.videoWall(x + 4, 12, winH + 4, remotes)] : [])];
+    const open = (what) => () => run("hq.open", { what });
     const clockX = zoneX - A.w("clock-cat") - 16;
     const busy = [[g.doorX - 14, g.doorX + A.w("door") + (g.at.umbrellas == null ? 14 : A.w("umbrellas") + 6 * S + 14)], [clockX - 14, zoneX + 164]];
     const furniture = [...WALL_FURNITURE];
@@ -422,7 +426,7 @@ export default class Office extends View {
           els.push(D.against(furniture.shift(), x, base));
           x += A.w(name) + 16;
         } else if (x + 120 < W - 8) {
-          els.push(D.windowPane(x, 18, 120, winH, s, weather, windows++));
+          els.push(D.windowPane(x, 18, 120, winH, s, weather, windows++).cursor_pointer().tooltip("Sonidos ambientales").on_click(open("sounds")));
           x += 136;
         } else break;
         continue;
@@ -431,8 +435,9 @@ export default class Office extends View {
       if (k % 2 === 1 && specials.length) els.push(specials.shift()(x));
       else if (k % 5 === 4) {
         const pic = PICTURES[pictures++ % PICTURES.length];
-        els.push(D.picture(x + 60 - A.w(pic[0]) / 2, 22, pic));
-      } else els.push(D.windowPane(x, 18, 120, winH, s, weather, windows++));
+        const p = D.picture(x + 60 - A.w(pic[0]) / 2, 22, pic);
+        els.push(pic[0] === "pic-cat" ? p.cursor_pointer().tooltip("Notas").on_click(open("notes")) : p);
+      } else els.push(D.windowPane(x, 18, 120, winH, s, weather, windows++).cursor_pointer().tooltip("Sonidos ambientales").on_click(open("sounds")));
       const gap = x + 170;
       if (!busy.some(([a, b]) => gap + 30 > a && gap - 30 < b) && gap + 30 < g.end)
         els.push(D.hanging(HANGING[k % HANGING.length], gap - A.w(HANGING[k % HANGING.length]) / 2));
@@ -442,11 +447,11 @@ export default class Office extends View {
     }
     els.push(D.door(g.doorX, g.wallBase, now < (this.doorUntil ?? 0)));
     if (g.at.umbrellas != null) els.push(D.against("umbrellas", g.at.umbrellas, base));
-    els.push(D.clock(clockX, 16, clock(this.now)));
+    els.push(D.clock(clockX, 16, clock(this.now)).cursor_pointer().tooltip("Pomodoro y recordatorios").on_click(open("pomodoro")));
     const count = (st) => list.filter((a) => a.status === st).length;
     const napping = list.filter((a) => this.at[a.address]?.spot === "couch").length;
     const interns = list.reduce((n, a) => n + descendants(all, a.address).length, 0);
-    els.push(D.whiteboard(zoneX, 14, [
+    if (false) els.push(D.whiteboard(zoneX, 14, [
       ["#4a90e0", `WORKING  ${count("working")}`],
       ["#4faa68", `DONE     ${count("done")}`],
       ["#e86a6a", `BLOCKED  ${count("blocked")}`],
@@ -513,7 +518,7 @@ export default class Office extends View {
     const bellX = mx + S;
     const mug = mugOf(a);
     return div().id(`desk-${i}`).absolute().left(pos.x).top(pos.y - floor).w(A.SLOT * g.P).h(floor + 28)
-      .when(Boolean(a), (el) => el.cursor_pointer().on_click(() => run("pane.focus", { pane: a.pane })))
+      .passthrough() // Whalemate: the desk is drawn over whoever sits there; let clicks and drags reach the person
       .children([
         ...(sitting ? [A.still(`${A.CHAIRS[i % A.CHAIRS.length]}-front`, 0, floor)] : []),
         A.still(A.deskOf(i), dx, floor),

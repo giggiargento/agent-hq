@@ -51,4 +51,5 @@ export const shared = (_k: string): any => ({});
 export const setAgentOrder = (_l: string[]) => {};
 export function run(cmd: string, args: any) {
   if (cmd === 'pane.focus') store.onFocus(args.pane);
+  if (cmd === 'hq.open') window.dispatchEvent(new CustomEvent('hq:office', { detail: args.what })); // clock, window, cat picture
 }

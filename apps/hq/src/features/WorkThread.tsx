@@ -14,11 +14,11 @@ interface Thread { ref: string; turns: Turn[]; decisions: Decision[]; review: { 
 export function suggestAgent(title: string, agents: Snapshot['agents']) {
   const on = (id: string) => agents.find((a) => a.id === id && a.enabled)?.id;
   const t = title.toUpperCase();
-  const pick = /\[UX\]|RESEARCH|ENTREVISTA/.test(t) ? on('ux-research')
+  const pick = /\[UX\]|RESEARCH|ENTREVISTA|ESTRATEGIA|ROADMAP|OKR/.test(t) ? on('ux-research')
     : /\[DS\]|^DS:|DESIGN SYSTEM|WHALEMATE-UI/.test(t) ? on('ds-audit')
     : /\[FE\]|\[BE\]/.test(t) ? on('frontend')
     : /\[QA\]/.test(t) ? on('qa')
-    : /ESTRATEGIA|ROADMAP|OKR/.test(t) ? on('product-strategy') : undefined;
+    : undefined;
   return pick || on('orchestrator') || agents.find((a) => a.enabled)?.id || '';
 }
 

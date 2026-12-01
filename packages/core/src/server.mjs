@@ -13,6 +13,7 @@ import { syncLinearTickets, loadTicketDetail, setTicketState, TICKET_STATES } fr
 import { translatePlain, untranslated } from './plain.mjs';
 import { openLink } from './open-link.mjs';
 import { WORK_INTENT, sendWork, workThread, workIndex, reviewWork, documentIndex } from './work.mjs';
+import { deskState, saveNote, deleteNote, addReminder, updateReminder, deleteReminder, setPomodoro, deskTick } from './desk.mjs';
 import { nextScout, createScoutTask, createInitiative, setInitiativeStatus } from './initiatives.mjs';
 import { notificationFor, pushNotification, listNotifications, markRead, windowsToast } from './notify.mjs';
 import { worktreeSpec, worktreeInfo, readPreview, mergeWorktree, removeWorktree } from './worktree.mjs';
@@ -130,7 +131,9 @@ export function startServer(cores, { port, onShutdown } = {}) {
       lastMode = m;
     }
     for (const c of clients) c.write(': ping\n\n');
+    if (++deskBeat % 5 === 0) { try { deskTick(real.store); } catch (e) { real.log('[desk] ' + e.message); } } // reminders and pomodoro end
   }, 1000);
+  let deskBeat = 0;
 
   // Auto-housekeeping so Giggi never has to press buttons: in Working Mode, refresh Linear tickets
   // every 3 h (each sync also brings the idioma Giggi line) and translate new decisions/tasks.
@@ -214,6 +217,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         return json(res, 200, { plan: planUsage(real.store), stopAt: PLAN_WEEKLY_STOP, week });
       }
       if (req.method === 'GET' && p === '/api/work') { const ref = url.searchParams.get('ref'); return json(res, 200, ref ? { ...workThread(real, ref), worktree: worktreeOf(ref) } : { threads: workIndex(real) }); }
+      if (req.method === 'GET' && p === '/api/desk') return json(res, 200, deskState(real.store));
       if (req.method === 'GET' && p === '/api/notifications') { const all = listNotifications(real.store); return json(res, 200, { items: all, unread: all.filter((n) => !n.read).length }); }
       if (req.method === 'GET' && p === '/api/docs') return json(res, 200, { docs: documentIndex(real) });
       if (req.method === 'GET' && p === '/api/daily') return json(res, 200, { entries: readReports(real.ws.root), generating: busy.real === 'daily-report', last: real.store.getFlag('daily.last') || null });
@@ -349,6 +353,21 @@ export function startServer(cores, { port, onShutdown } = {}) {
         return json(res, 202, { agentId: who, ...background('real', 'initiatives', () => real.runQueue({ manual: true, agentId: who, maxRuns: 1 })) });
       }
       { const m = p.match(/^\/api\/initiatives\/([\w-]+)\/status$/); if (m) { try { return json(res, 200, setInitiativeStatus(real, m[1], body.status)); } catch (e) { return json(res, 400, { error: e.message }); } } }
+      if (p.startsWith('/api/desk/')) {
+        try {
+          const st = real.store;
+          const r = p === '/api/desk/note' ? saveNote(st, body)
+            : p === '/api/desk/note/delete' ? deleteNote(st, body.id)
+            : p === '/api/desk/reminder' ? addReminder(st, body)
+            : p === '/api/desk/reminder/update' ? updateReminder(st, body.id, { ...(body.done != null ? { done: !!body.done } : {}), ...(body.at ? { at: new Date(Date.parse(body.at)).toISOString(), fired: false } : {}) })
+            : p === '/api/desk/reminder/delete' ? deleteReminder(st, body.id)
+            : p === '/api/desk/pomodoro' ? setPomodoro(st, body)
+            : undefined;
+          if (r === undefined) return json(res, 404, { error: 'not found' });
+          st.emit('desk.changed', { payload: { what: p.split('/')[3] } });
+          return json(res, 200, r ?? { ok: true });
+        } catch (e) { return json(res, 400, { error: e.message }); }
+      }
       if (p === '/api/notifications/permission') { appCanNotify = body.granted === true; return json(res, 200, { ok: true }); }
       if (p === '/api/notifications/read') return json(res, 200, markRead(real.store, body.id || null));
       if (p === '/api/docs/delete') {

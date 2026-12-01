@@ -15,13 +15,11 @@ const FOCUS = {
     'Componentes de la plataforma (whalemate-admin-new, whalemate-training) que todavía no usan whalemate-ui o lo usan con overrides: candidatos a migrar al design system.',
     'Inconsistencias repetidas: tokens, íconos que no son Solar, variantes duplicadas del mismo componente.',
   ],
-  'product-strategy': [
-    'Trabajo que Giggi repite (mirá tickets, el daily en knowledge/daily-reports.md y los digests) y que convendría convertir en algo reusable o en un proceso.',
-    'Huecos entre los objetivos del workspace y los tickets: cosas importantes que no tienen a nadie trabajándolas.',
-  ],
   'ux-research': [
     'Problemas o pedidos de clientes (evidencia, reuniones de Granola, respuestas de Discovery Engine) que todavía no tienen ticket ni iniciativa.',
     'Preguntas de investigación abiertas que convendría validar con un prototipo o una prueba.',
+    'Trabajo que Giggi repite (mirá tickets, el daily en knowledge/daily-reports.md y los digests) y que convendría convertir en algo reusable o en un proceso.',
+    'Huecos entre los objetivos del workspace y los tickets: cosas importantes que no tienen a nadie trabajándolas.',
   ],
 };
 

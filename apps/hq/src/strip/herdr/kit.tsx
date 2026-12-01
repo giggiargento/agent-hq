@@ -68,7 +68,7 @@ export function toReact(n: any, key: string | number = 0): ReactNode {
   // With animations off (reduced motion) the element rests at the loop's lighter end, not full opacity.
   const op = node.anims.find((a) => a.prop === 'opacity'); if (op && style.opacity == null) style.opacity = Math.min(op.from, op.to) || op.to;
   if (node.trans.length) style.transition = node.trans.join(',');
-  const props: any = { key: node.key ?? key, style, title: node.tip };
+  const props: any = { key: node.key ?? key, style, title: node.tip, 'data-hid': node.key };
   if (node.click) { props.onClick = node.click; style.cursor = style.cursor || 'pointer'; }
   if (node.hover) { props.onMouseEnter = () => node.hover!(true, CX); props.onMouseLeave = () => node.hover!(false, CX); }
   if (node.tag === 'img') return createElement('img', { ...props, src: node.src, alt: '', draggable: false, style: { ...style, imageRendering: 'pixelated' } });

@@ -5,7 +5,7 @@ import { get, post, type EngineEvent } from '../api/client';
 
 export interface Notif { id: string; at: string; read: boolean; kind: string; title: string; body?: string; ref?: string | null; decisionId?: string }
 
-const ICON = { work: '✅', approval: '🟡', error: '⚠️', chat: '💬', daily: '📝' } as Record<string, string>;
+const ICON = { work: '✅', approval: '🟡', error: '⚠️', chat: '💬', daily: '📝', reminder: '⏰', pomodoro: '🍅' } as Record<string, string>;
 const canNotify = () => typeof Notification !== 'undefined';
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
