@@ -8,17 +8,8 @@ import { join, dirname } from 'node:path';
 import { itemsFromLlm } from './sensors.mjs';
 
 const TZ = 'America/Argentina/Buenos_Aires';
-const DEFAULTS = {
-  authorEmail: 'gisela@whalemate.com',
-  repos: [
-    { name: 'Discovery Engine', path: 'E:/Whalemate/Producto/Discovery/Discovery Engine', github: 'Whalemate/discovery-engine' },
-    { name: 'whalemate-ui', path: 'E:/Whalemate/Producto/whalemate-ui', github: 'Whalemate/whalemate-ui' },
-    { name: 'whalemate-admin-new', path: 'E:/Whalemate/Producto/whalemate-admin-new', github: 'Whalemate/whalemate-admin-new' },
-    { name: 'whalemate-training', path: 'E:/Whalemate/Producto/whalemate-training', github: 'Whalemate/whalemate-training' },
-    { name: 'Agent HQ (app de agentes)', path: 'C:/Users/Giggi/Documents/agent-core' },
-    { name: 'product-os (configuración de Agent HQ)', path: 'E:/Whalemate/Producto/product-os' },
-  ],
-};
+// Per-workspace config (workspace.yaml → dailyReport: { authorEmail, repos: [{ name, path, github? }] }). No personal defaults here.
+const DEFAULTS = { authorEmail: '', repos: [] };
 const FILE = (root) => join(root, 'knowledge', 'daily-reports.md');
 
 const run = (cmd, args, cwd) => new Promise((resolve, reject) => {
@@ -66,7 +57,7 @@ async function githubPrs(repos, since) {
 }
 
 /** Giggi's own Claude / Claude Code sessions that day (local transcripts): her requests per project + artifacts she created.
- *  Catches work that leaves no commit (decks for Fede, artifacts, reviews). Free: plain file read, no LLM. */
+ *  Catches work that leaves no commit (decks, artifacts, reviews). Free: plain file read, no LLM. */
 export function claudeSessions(fromIso, toIso) {
   const base = join(homedir(), '.claude', 'projects');
   if (!existsSync(base)) return { error: 'sin sesiones locales' };
@@ -116,6 +107,8 @@ const bullets = (xs) => (Array.isArray(xs) ? xs : []).map((x) => String(x).trim(
 export async function generateDailyReport(core, { today = dayOf() } = {}) {
   if (core.isStopped()) throw new Error('kill switch activo');
   const cfg = { ...DEFAULTS, ...(core.W.dailyReport || {}) };
+  if (!cfg.repos.length) throw new Error('Configurá dailyReport.repos en workspace.yaml');
+  if (!cfg.authorEmail) cfg.authorEmail = (await run('git', ['config', 'user.email'], cfg.repos[0].path).catch(() => '')).trim();
   const ayer = previousBusinessDay(today);
   const [git, gh] = await Promise.all([
     Promise.all(cfg.repos.map((r) => gitCommits(r, cfg.authorEmail, ayer, today))),

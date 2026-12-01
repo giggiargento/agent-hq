@@ -31,7 +31,7 @@ export function parseRabbit(body = '') {
 }
 
 export async function syncPrs(core) {
-  const out = await gh(['api', 'graphql', '-f', `query=${QUERY}`, '-f', 'q=is:pr is:open author:@me org:Whalemate']);
+  const out = await gh(['api', 'graphql', '-f', `query=${QUERY}`, '-f', `q=is:pr is:open author:@me${core.W?.github?.org ? ' org:' + core.W.github.org : ''}`]);
   const nodes = JSON.parse(out).data?.search?.nodes || [];
   const prs = nodes.filter((p) => p?.number).map((p) => {
     const threads = (p.reviewThreads?.nodes || [])
