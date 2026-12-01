@@ -9,7 +9,7 @@ import { AgentPanel } from '../features/AgentPanel';
 import { InboxWindow, AgentsWindow, KnowledgeWindow, UsageWindow, ActivityWindow } from '../features/windows';
 import { SettingsWindow } from '../features/Settings';
 import { TicketDrawer } from '../features/TicketDrawer';
-import { PrsPanel, usePrs } from '../features/PrsPanel';
+import { PrsPanel, usePrs, isPrReply } from '../features/PrsPanel';
 import { usePlanUsage } from '../features/PlanUsage';
 import { DailyPanel } from '../features/DailyPanel';
 import { PlainToggle, usePlain, Untranslated } from '../features/plain';
@@ -88,10 +88,10 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
   useEffect(() => { if (events[0]?.type === 'entity.recorded') load(); }, [events, load]);
 
   const names = useMemo(() => Object.fromEntries((snap?.agents || []).map((a) => [a.id, presentation?.agents?.[a.id]?.displayName || a.name])), [snap?.agents, presentation]);
-  const open = snap?.decisions.filter((d) => d.status === 'open').length ?? 0;
+  const open = snap?.decisions.filter((d) => d.status === 'open' && !isPrReply(d)).length ?? 0;
   const stopped = !!snap?.workspace.stopped;
   const mode = snap?.mode;
-  const sinTraducir = (snap?.decisions || []).filter((d) => d.status === 'open' && !snap?.plain?.[d.id]).length;
+  const sinTraducir = (snap?.decisions || []).filter((d) => d.status === 'open' && !isPrReply(d) && !snap?.plain?.[d.id]).length;
 
   // drag-resize of the strip
   const drag = useRef<{ y: number; h: number } | null>(null);
@@ -187,7 +187,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
             )}
 
             {tab === 'daily' && <DailyPanel />}
-            {tab === 'prs' && <PrsPanel data={prs.data} reload={prs.reload} />}
+            {tab === 'prs' && <PrsPanel data={prs.data} reload={prs.reload} decisions={snap?.decisions || []} act={act} />}
             {tab === 'initiatives' && (inits === null ? <Empty>Cargando…</Empty> : (
               <>
                 <div className="small mute" style={{ marginBottom: 8 }}>Propuestas de los agentes. No son tickets de Linear; pueden vincularse a uno o varios.</div>

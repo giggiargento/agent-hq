@@ -35,14 +35,22 @@ export async function syncPrs(core) {
   const nodes = JSON.parse(out).data?.search?.nodes || [];
   const prs = nodes.filter((p) => p?.number).map((p) => {
     const threads = (p.reviewThreads?.nodes || [])
-      .filter((t) => !t.isResolved && isRabbit(t.comments.nodes[0]?.author?.login) && !t.comments.nodes.some((c) => !isRabbit(c.author?.login)))
-      .map((t) => ({ commentId: t.comments.nodes[0].databaseId, hunk: String(t.comments.nodes[0].diffHunk || '').split('\n').slice(-25).join('\n'), path: t.path, line: t.line, outdated: t.isOutdated, url: t.comments.nodes[0].url, at: t.comments.nodes[0].createdAt, ...parseRabbit(t.comments.nodes[0].body) }));
-    return { repo: p.repository.nameWithOwner, number: p.number, title: p.title, url: p.url, updatedAt: p.updatedAt, draft: p.isDraft, ticket: (p.title.match(KEY_RE) || [])[0] || null, threads };
-  }).sort((a, b) => b.threads.length - a.threads.length);
-  const pending = prs.reduce((n, p) => n + p.threads.length, 0);
+      .filter((t) => isRabbit(t.comments.nodes[0]?.author?.login))
+      .map((t) => {
+        // pending = nobody answered yet; answered = a person replied; resolved = thread closed on GitHub
+        const human = t.comments.nodes.filter((c) => !isRabbit(c.author?.login));
+        const state = t.isResolved ? 'resolved' : human.length ? 'answered' : 'pending';
+        const reply = human.at(-1);
+        return { state, reply: reply ? { by: reply.author?.login, at: reply.createdAt, text: String(reply.body || '').slice(0, 600) } : null, ...thread(t) };
+      })
+      .sort((a, b) => ['pending', 'answered', 'resolved'].indexOf(a.state) - ['pending', 'answered', 'resolved'].indexOf(b.state));
+    return { repo: p.repository.nameWithOwner, number: p.number, title: p.title, url: p.url, updatedAt: p.updatedAt, draft: p.isDraft, ticket: (p.title.match(KEY_RE) || [])[0] || null, threads, pending: threads.filter((t) => t.state === 'pending').length };
+  }).sort((a, b) => b.pending - a.pending || b.threads.length - a.threads.length);
+  const pending = prs.reduce((n, p) => n + p.pending, 0);
   core.store.setFlag('github.prs', { at: new Date().toISOString(), prs, pending });
   return { prs: prs.length, pending };
 }
+const thread = (t) => ({ commentId: t.comments.nodes[0].databaseId, hunk: String(t.comments.nodes[0].diffHunk || '').split('\n').slice(-25).join('\n'), path: t.path, line: t.line, outdated: t.isOutdated, url: t.comments.nodes[0].url, at: t.comments.nodes[0].createdAt, ...parseRabbit(t.comments.nodes[0].body) });
 
 // ---- Frontend proposes replies (1 LLM run per PR, no tools); Giggi approves each one in the Bandeja.
 export const REPLY_TOOL = 'github.reply';
@@ -50,13 +58,13 @@ export const REPLY_TOOL = 'github.reply';
 /** Next PR that has CodeRabbit threads without a proposal yet, or null. */
 export function nextPrToPropose(core) {
   const proposed = core.store.getFlag('github.proposed') || {};
-  return (core.store.getFlag('github.prs')?.prs || []).find((p) => p.threads.some((t) => t.commentId && !proposed[t.commentId])) || null;
+  return (core.store.getFlag('github.prs')?.prs || []).find((p) => p.threads.some((t) => t.state === 'pending' && t.commentId && !proposed[t.commentId])) || null;
 }
 
 export async function proposeReplies(core, pr) {
   if (core.isStopped()) throw new Error('kill switch activo');
   const proposed = core.store.getFlag('github.proposed') || {};
-  const threads = pr.threads.filter((t) => t.commentId && !proposed[t.commentId]).slice(0, 8);
+  const threads = pr.threads.filter((t) => t.state === 'pending' && t.commentId && !proposed[t.commentId]).slice(0, 8);
   if (!threads.length) return { created: 0 };
   const markAll = (v) => { for (const t of threads) proposed[t.commentId] ??= v; core.store.setFlag('github.proposed', proposed); };
   const items = await itemsFromLlm(core.ws, core.store, {

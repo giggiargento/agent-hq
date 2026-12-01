@@ -1,4 +1,5 @@
 import { PlanUsageCard, usePlanUsage } from './PlanUsage';
+import { isPrReply } from './PrsPanel';
 import { useEffect, useMemo, useState } from 'react';
 import { get, post, type Snapshot, type EngineEvent, type Task } from '../api/client';
 import { Icon, WhaleAvatar } from '../ui/icons';
@@ -13,8 +14,8 @@ const flex1 = { flex: 1 };
 export function InboxWindow({ snap, onClose, act }: WinProps) {
   const [tab, setTab] = useState<'open' | 'resolved'>('open');
   const [agent, setAgent] = useState('');
-  const list = snap.decisions.filter((d) => (tab === 'open' ? d.status === 'open' : d.status !== 'open') && (!agent || d.agentId === agent));
-  const open = snap.decisions.filter((d) => d.status === 'open').length;
+  const list = snap.decisions.filter((d) => !isPrReply(d) && (tab === 'open' ? d.status === 'open' : d.status !== 'open') && (!agent || d.agentId === agent));
+  const open = snap.decisions.filter((d) => d.status === 'open' && !isPrReply(d)).length;
   return (
     <Window title="Bandeja de aprobaciones" icon="inbox" onClose={onClose} style={flex1}>
       <div className="row">
