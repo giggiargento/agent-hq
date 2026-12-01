@@ -72,6 +72,8 @@ export function workPrompt(task) {
       : '',
     `Pedido actual de Giggi:\n${i.instruction}`,
     '',
+    'Si el ticket o sus comentarios tienen imágenes o archivos adjuntos (links a uploads.linear.app, que son temporales), leelos con',
+    'mcp__claude_ai_Linear__extract_images (capturas) o mcp__claude_ai_Linear__get_attachment (adjuntos) antes de opinar sobre ellos.',
     'Hacé el trabajo dentro de tus permisos (leé tickets, Figma, repos, conocimiento). Si hace falta cambiar algo en un sistema externo',
     '(Linear, GitHub, etc.), NO lo hagas: proponelo con propose_action y Giggi lo aprueba. Si hay una decisión que es de ella, usá request_decision.',
     'Cerrá con complete_task. El summary es lo que Giggi va a revisar: qué hiciste, qué proponés (con el texto o cambio concreto),',
