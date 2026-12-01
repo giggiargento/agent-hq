@@ -86,6 +86,11 @@ export class Store {
     return this.q('SELECT * FROM events WHERE seq > ? ORDER BY seq LIMIT ?', seq, limit)
       .map((e) => ({ seq: e.seq, type: e.type, ts: e.ts, agentId: e.agent_id, taskId: e.task_id, payload: pj(e.payload) }));
   }
+  /** Documents agents wrote with write_document (newest first): { path, agentId, taskId, ts }. */
+  documentsWritten(limit = 300) {
+    return this.q("SELECT * FROM events WHERE type = 'entity.recorded' AND payload LIKE '%\"type\":\"document\"%' ORDER BY seq DESC LIMIT ?", limit)
+      .map((e) => ({ path: pj(e.payload)?.path, agentId: e.agent_id, taskId: e.task_id, ts: e.ts })).filter((d) => d.path);
+  }
   recentEvents(limit = 100) {
     return this.q('SELECT * FROM events ORDER BY seq DESC LIMIT ?', limit)
       .map((e) => ({ seq: e.seq, type: e.type, ts: e.ts, agentId: e.agent_id, taskId: e.task_id, payload: pj(e.payload) }));

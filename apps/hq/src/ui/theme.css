@@ -418,3 +418,10 @@ a, .lnk { color: var(--c-sky-d); }
 .select:focus { outline: none; box-shadow: 0 0 0 2px var(--c-honey-d), inset 0 2px 0 0 rgba(255, 255, 255, .6), inset 0 -2px 0 0 var(--c-base), 0 3px 0 0 rgba(59, 42, 32, .25); }
 .select:disabled { opacity: .6; cursor: default; }
 .select option { background: var(--c-paper); color: var(--c-ink); font-weight: 400; }
+
+.md-tbl { overflow-x: auto; margin: 4px 0 10px; }
+.md-tbl table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+.md-tbl th, .md-tbl td { border: 1px solid rgba(90, 60, 40, .25); padding: 4px 6px; text-align: left; vertical-align: top; }
+.md-tbl th { background: rgba(255, 226, 122, .45); font-weight: 800; }
+.doc-bg { z-index: 70; }
+.doc-chip { display: inline-flex; align-items: center; gap: 4px; margin: 4px 6px 0 0; }

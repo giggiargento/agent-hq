@@ -12,7 +12,7 @@ import { listTickets } from './tickets.mjs';
 import { syncLinearTickets, loadTicketDetail, setTicketState, TICKET_STATES } from './linear-sync.mjs';
 import { translatePlain, untranslated } from './plain.mjs';
 import { openLink } from './open-link.mjs';
-import { WORK_INTENT, sendWork, workThread, workIndex, reviewWork } from './work.mjs';
+import { WORK_INTENT, sendWork, workThread, workIndex, reviewWork, documentIndex } from './work.mjs';
 import { generateDailyReport, readReports, dailyDue, dayOf } from './daily-report.mjs';
 import { planUsage, PLAN_WEEKLY_STOP } from './budget.mjs';
 import { syncPrs, nextPrToPropose, proposeReplies } from './github-prs.mjs';
@@ -191,6 +191,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         return json(res, 200, { plan: planUsage(real.store), stopAt: PLAN_WEEKLY_STOP, week });
       }
       if (req.method === 'GET' && p === '/api/work') { const ref = url.searchParams.get('ref'); return json(res, 200, ref ? workThread(real, ref) : { threads: workIndex(real) }); }
+      if (req.method === 'GET' && p === '/api/docs') return json(res, 200, { docs: documentIndex(real) });
       if (req.method === 'GET' && p === '/api/daily') return json(res, 200, { entries: readReports(real.ws.root), generating: busy.real === 'daily-report', last: real.store.getFlag('daily.last') || null });
       if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, proposed: real.store.getFlag('github.proposed') || {}, syncing: prsBusy || busy.real === 'rabbit-replies' });
       if (req.method === 'GET' && p === '/api/plain') return json(res, 200, real.store.getFlag('plain.items') || {});

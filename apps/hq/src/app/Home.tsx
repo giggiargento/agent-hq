@@ -12,10 +12,11 @@ import { TicketDrawer } from '../features/TicketDrawer';
 import { PrsPanel, usePrs, isPrReply } from '../features/PrsPanel';
 import { usePlanUsage } from '../features/PlanUsage';
 import { DailyPanel } from '../features/DailyPanel';
+import { DocsPanel } from '../features/Docs';
 import { PlainToggle, usePlain, Untranslated } from '../features/plain';
 
 type Act = (fn: () => Promise<any>, ok?: string) => void;
-type Tab = 'tickets' | 'initiatives' | 'inbox' | 'prs' | 'daily';
+type Tab = 'tickets' | 'initiatives' | 'inbox' | 'prs' | 'docs' | 'daily';
 type Cycle = 'current' | 'next' | 'backlog' | 'all';
 type Menu = 'activity' | 'agents' | 'usage' | 'knowledge' | 'settings';
 interface Ticket { key: string; title: string; state?: string; assignee?: string; priority?: number; cycle?: { number: number; name: string; startsAt: string; endsAt: string }; url?: string; team?: string; initiative?: string; bucket: 'current' | 'next' | 'previous' | 'backlog' }
@@ -151,7 +152,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
 
         <main className="board">
           <div className="tabs" role="tablist">
-            {([['tickets', 'Tickets'], ['initiatives', 'Iniciativas'], ['inbox', 'Bandeja'], ['prs', 'PRs'], ['daily', 'Daily']] as const).map(([id, l]) => (
+            {([['tickets', 'Tickets'], ['initiatives', 'Iniciativas'], ['inbox', 'Bandeja'], ['prs', 'PRs'], ['docs', 'Documentos'], ['daily', 'Daily']] as const).map(([id, l]) => (
               <button key={id} role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>{l}{id === 'inbox' && open > 0 && <span className="badge" style={{ marginLeft: 6 }}>{open}</span>}{id === 'prs' && (prs.data?.pending || 0) > 0 && <span className="badge" style={{ marginLeft: 6 }} data-tip="Comentarios de CodeRabbit sin responder">{prs.data!.pending}</span>}</button>
             ))}
             {agent && <span className="chip" style={{ alignSelf: 'center', marginLeft: 8 }}>Agente: {names[agent]} <button className="x" onClick={() => setAgent(null)} aria-label="Quitar filtro">×</button></span>}
@@ -187,6 +188,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
             )}
 
             {tab === 'daily' && <DailyPanel />}
+            {tab === 'docs' && <DocsPanel names={names} />}
             {tab === 'prs' && <PrsPanel data={prs.data} reload={prs.reload} decisions={snap?.decisions || []} act={act} />}
             {tab === 'initiatives' && (inits === null ? <Empty>Cargando…</Empty> : (
               <>

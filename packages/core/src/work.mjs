@@ -14,9 +14,11 @@ export function workThread(core, ref) {
   const tasks = workTasks(core, ref);
   const ids = new Set(tasks.map((t) => t.id));
   const decisions = core.store.listDecisions({ limit: 500 }).filter((d) => ids.has(d.taskId));
+  const docs = new Map();
+  for (const d of core.store.documentsWritten()) if (ids.has(d.taskId)) { if (!docs.has(d.taskId)) docs.set(d.taskId, []); if (!docs.get(d.taskId).includes(d.path)) docs.get(d.taskId).push(d.path); }
   return {
     ref,
-    turns: tasks.map((t) => ({ id: t.id, agentId: t.agentId, message: t.input?.instruction, status: t.status, reply: t.output?.summary || null, error: t.error, createdAt: t.createdAt, finishedAt: t.finishedAt })),
+    turns: tasks.map((t) => ({ id: t.id, agentId: t.agentId, message: t.input?.instruction, status: t.status, reply: t.output?.summary || null, docs: docs.get(t.id) || [], error: t.error, createdAt: t.createdAt, finishedAt: t.finishedAt })),
     decisions,
     review: (core.store.getFlag(REVIEW_FLAG) || {})[ref] || null,
   };
@@ -32,6 +34,18 @@ export function workIndex(core) {
     by.get(r).turns++;
   }
   return [...by.values()];
+}
+
+/** Every document agents wrote, with the thread (ticket) it belongs to, for the "Documentos" tab. */
+export function documentIndex(core) {
+  const seen = new Set();
+  const out = [];
+  for (const d of core.store.documentsWritten()) {
+    if (seen.has(d.path)) continue; seen.add(d.path);
+    const t = d.taskId ? core.store.getTask(d.taskId) : null;
+    out.push({ ...d, ref: t?.input?.ref || null, topic: t?.input?.title || null });
+  }
+  return out;
 }
 
 /** New message in a thread → one task for the agent, with the conversation so far. */
@@ -77,6 +91,8 @@ export function workPrompt(task) {
     'Hacé el trabajo dentro de tus permisos (leé tickets, Figma, repos, conocimiento). Si hace falta cambiar algo en un sistema externo',
     '(Linear, GitHub, etc.), NO lo hagas: proponelo con propose_action y Giggi lo aprueba. Si hay una decisión que es de ella, usá request_decision.',
     'Cerrá con complete_task. Si te pide cambios, partí de tu propuesta anterior.',
+    'Si armás un documento (propuesta, matriz, textos, resumen), guardalo con write_document: Giggi lo ve y lo abre dentro de la app, en este mismo hilo.',
+    'No le pases rutas de archivos ni carpetas, no armes páginas HTML ni archivos por otro lado. En el summary nombrá el documento por su título ("te dejé la propuesta de las 5 pantallas").',
     '',
     'CÓMO ESCRIBIR EL SUMMARY (es lo único que Giggi lee; obligatorio):',
     '- Tono amigable, en criollo, como se lo contarías a una compañera de equipo. Español rioplatense con "vos".',

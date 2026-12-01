@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { get, post, type Decision, type Snapshot } from '../api/client';
 import { DecisionCard, Linkify, type Act } from './common';
 import { Md } from '../ui/Md';
+import { DocChips } from './Docs';
 
-interface Turn { id: string; agentId: string; message: string; status: string; reply: string | null; error: string | null; createdAt: string; finishedAt: string | null }
+interface Turn { id: string; agentId: string; message: string; status: string; reply: string | null; docs?: string[]; error: string | null; createdAt: string; finishedAt: string | null }
 interface Thread { ref: string; turns: Turn[]; decisions: Decision[]; review: { status: 'approved' | 'changes'; note?: string; at: string } | null }
 
 /** The right agent for a ticket, from its title tags ([UX], [DS], [FE], [QA]…); falls back to the Orquestador. */
@@ -62,6 +63,7 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText,
               : t.status === 'queued' ? <span className="mute">en cola, arranca en un momento</span>
               : t.status === 'paused_budget' ? <span className="mute">frenado: {names[t.agentId] || t.agentId} llegó a su límite de corridas de hoy. Probá con otro agente o subile el límite en Equipo.</span>
               : <span style={{ color: 'var(--coral)' }}>{t.error || t.status}</span>}
+            <DocChips paths={t.docs || []} />
           </div>
         </div>
       ))}
