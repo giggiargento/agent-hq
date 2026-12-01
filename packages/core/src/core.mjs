@@ -97,6 +97,8 @@ export class Core {
         keys.push(`event:${e.payload.name}`);
         input = { event: e.payload.name, from: e.agentId, data: e.payload.data };
       } else if (e.type === 'decision.resolved') {
+        // Routine approvals (a reply to a CodeRabbit comment) don't need the orchestrator to replan: it burned its runs on them.
+        if (e.payload.actionClass === 'github.reply_review') continue;
         keys.push('decision:resolved', `decision:${e.payload.status}`);
         if (e.payload.actionClass) keys.push(`decision:${e.payload.actionClass}`);
         input = { decision: this.store.getDecision(e.payload.id) };
