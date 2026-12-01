@@ -12,6 +12,7 @@ import { listTickets } from './tickets.mjs';
 import { syncLinearTickets, loadTicketDetail } from './linear-sync.mjs';
 import { translatePlain, untranslated } from './plain.mjs';
 import { openLink } from './open-link.mjs';
+import { generateDailyReport, readReports, dailyDue, dayOf } from './daily-report.mjs';
 import { planUsage, PLAN_WEEKLY_STOP } from './budget.mjs';
 import { syncPrs, nextPrToPropose, proposeReplies } from './github-prs.mjs';
 
@@ -136,6 +137,10 @@ export function startServer(cores, { port, onShutdown } = {}) {
       }
       if (real.W.runtime.applyEnabled && real.store.listDecisions({ status: 'approved', limit: 20 }).some((d) => d.proposedAction && ['pending', 'pending_manual'].includes(d.applyStatus)))
         return background('real', 'apply', async () => { const r = await real.applyApproved(); real.log('[auto apply] ' + JSON.stringify(r)); });
+      if (dailyDue(real)) { // daily report once per weekday, first thing in the morning
+        real.store.setFlag('daily.lastAttempt', { date: dayOf() });
+        return background('real', 'daily-report', async () => { const r = await generateDailyReport(real); real.log('[daily] ' + JSON.stringify(r)); });
+      }
       const pr = nextPrToPropose(real); // Frontend drafts replies to the CodeRabbit comments, one PR per tick
       if (pr) return background('real', 'rabbit-replies', async () => { const r = await proposeReplies(real, pr); real.log('[rabbit] ' + JSON.stringify(r)); });
       const u = untranslated(real);
@@ -182,6 +187,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const week = real.store.one('SELECT COUNT(*) AS runs, COALESCE(SUM(cost_usd),0) AS costUsd, COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_creation_tokens),0) AS tokens FROM runs WHERE started_at >= ?', since);
         return json(res, 200, { plan: planUsage(real.store), stopAt: PLAN_WEEKLY_STOP, week });
       }
+      if (req.method === 'GET' && p === '/api/daily') return json(res, 200, { entries: readReports(real.ws.root), generating: busy.real === 'daily-report', last: real.store.getFlag('daily.last') || null });
       if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, proposed: real.store.getFlag('github.proposed') || {}, syncing: prsBusy || busy.real === 'rabbit-replies' });
       if (req.method === 'GET' && p === '/api/plain') return json(res, 200, real.store.getFlag('plain.items') || {});
       if (req.method === 'GET' && p === '/api/presentation') return json(res, 200, real.ws.presentation || {});
@@ -278,6 +284,11 @@ export function startServer(cores, { port, onShutdown } = {}) {
       if ((m = p.match(/^\/api\/sensors\/([\w-]+)\/run$/))) { const g = workGate('real'); if (g) return json(res, 409, { error: g }); return json(res, 202, background('real', `sensor:${m[1]}`, async () => { await real.runSensors({ ids: [m[1]], force: true }); real.processTriggers(); })); }
       // Read-only Linear sync via the Claude connector (1 Haiku run). Allowed in any mode except Rest; honors kill switch and budget.
       if (p === '/api/tickets/sync') { if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' }); if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' }); return json(res, 202, background('real', 'linear-sync', async () => { const r = await syncLinearTickets(real, knowledgeOf(real)); real.log('[linear-sync] ' + JSON.stringify(r)); })); }
+      if (p === '/api/daily/generate') {
+        if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' });
+        if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' });
+        return json(res, 202, background('real', 'daily-report', async () => { const r = await generateDailyReport(real); real.log('[daily] ' + JSON.stringify(r)); }));
+      }
       if (p === '/api/open') { try { return json(res, 200, openLink(body.url)); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (p === '/api/prs/sync') { refreshPrs(); return json(res, 202, { started: true }); }
       if (p === '/api/plain/translate') {
