@@ -60,7 +60,7 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText,
         <div key={t.id} style={{ marginBottom: 6 }}>
           {t.from
             ? <div className="bubble small handoff"><b>{names[t.from] || t.from} → {names[t.agentId] || t.agentId}:</b> <Linkify text={t.message} /></div>
-            : <div className="bubble me small"><b>Vos → {names[t.agentId] || t.agentId}:</b> <Linkify text={t.message} /></div>}
+            : <div className="bubble me small"><b>Giggi → {names[t.agentId] || t.agentId}:</b> <Linkify text={t.message} /></div>}
           <div className="bubble small" style={{ marginTop: 4, maxWidth: '100%' }}>
             <b>{names[t.agentId] || t.agentId}:</b>{' '}
             {t.reply ? <Md text={t.reply} /> : t.status === 'running' ? <span className="mute">trabajando… (puede tardar unos minutos)</span>
