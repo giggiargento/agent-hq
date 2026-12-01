@@ -25,6 +25,19 @@ function ProtoViewer({ slug, file, onClose }: { slug: string; file: string; onCl
   );
 }
 
+/** "▶ Ver …" buttons for the pages the agent changed, shown right under its reply. */
+export function ProtoLinks({ wt }: { wt: WorktreeInfo }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const pages = wt.previews.filter((p) => p.changed);
+  if (!pages.length) return null;
+  return (
+    <div style={{ marginTop: 6 }}>
+      {pages.map((p) => <button key={p.file} className="btn sm primary doc-chip" onClick={() => setOpen(p.file)}>▶ Ver {pageName(p.file)}</button>)}
+      {open && <ProtoViewer slug={wt.slug} file={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
 export function ProtoPanel({ wt, refId, names, act, busy, reload }: { wt: WorktreeInfo; refId: string; names: Record<string, string>; act: Act; busy: boolean; reload: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const who = names[wt.agentId] || wt.agentId;

@@ -5,7 +5,7 @@ import { get, post, type Decision, type Snapshot } from '../api/client';
 import { DecisionCard, Linkify, type Act } from './common';
 import { Md } from '../ui/Md';
 import { DocChips } from './Docs';
-import { ProtoPanel, type WorktreeInfo } from './Proto';
+import { ProtoLinks, ProtoPanel, type WorktreeInfo } from './Proto';
 
 interface Turn { id: string; agentId: string; from?: string | null; message: string; status: string; reply: string | null; docs?: string[]; error: string | null; createdAt: string; finishedAt: string | null }
 interface Thread { ref: string; turns: Turn[]; decisions: Decision[]; review: { status: 'approved' | 'changes'; note?: string; at: string } | null; worktree?: WorktreeInfo | null }
@@ -48,6 +48,7 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText,
   const enabled = snap.agents.filter((a) => a.enabled);
   const has = !!th?.turns.length;
   const last = th?.turns.at(-1);
+  const lastProtoTurn = th?.worktree ? [...th.turns].reverse().find((t) => t.agentId === th.worktree!.agentId && t.status === 'done')?.id : undefined;
 
   return (
     <div className="work">
@@ -67,6 +68,7 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText,
               : t.status === 'paused_budget' ? <span className="mute">frenado: {names[t.agentId] || t.agentId} llegó a su límite de corridas de hoy. Probá con otro agente o subile el límite en Equipo.</span>
               : <span style={{ color: 'var(--coral)' }}>{t.error || t.status}</span>}
             <DocChips paths={t.docs || []} />
+            {th?.worktree && t.id === lastProtoTurn && <ProtoLinks wt={th.worktree} />}
           </div>
         </div>
       ))}

@@ -123,7 +123,7 @@ export async function executeTask({ ws, store, task, log = () => {}, signal }) {
   });
 
   if (wt) {
-    try { const h = commitWorktree(wt, `${agent.name}: ${String(task.input?.instruction || task.intent).split('\n')[0]}`); if (h) { store.emit('worktree.committed', { agentId: agent.id, taskId: task.id, payload: { ref: task.input.ref, branch: wt.branch, commit: h } }); log(`[worktree] ${wt.branch} ${h}`); } }
+    try { const h = commitWorktree(wt, `${agent.name}: ${String(task.input?.instruction || task.intent).split('\n')[0].slice(0, 90)}${String(task.input?.instruction || '').length > 90 ? '…' : ''}`); if (h) { store.emit('worktree.committed', { agentId: agent.id, taskId: task.id, payload: { ref: task.input.ref, branch: wt.branch, commit: h } }); log(`[worktree] ${wt.branch} ${h}`); } }
     catch (e) { log(`[worktree] commit: ${e.message}`); }
   }
   const rec = toRunRecord(r);

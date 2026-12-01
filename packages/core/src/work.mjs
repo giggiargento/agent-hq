@@ -146,7 +146,7 @@ export function workPrompt(task) {
       i.worktree.build ? `Después de editar, reconstruí con: ${i.worktree.build} (desde esa carpeta) y revisá que no falle.` : '',
       'No uses git: el sistema guarda tus cambios solo al terminar cada turno.',
       'Seguí el CLAUDE.md del repo y el design system de Whalemate. Datos de ejemplo claramente ficticios.',
-      i.worktree.previewDir ? `Giggi lo mira con el botón "Ver prototipo" (páginas .html de ${i.worktree.previewDir}/). En el summary decile qué pantalla abrir y qué mirar.` : '',
+      i.worktree.previewDir ? `Giggi lo mira con un botón "▶ Ver <página>" que la app pone debajo de tu respuesta (una página por cada .html de ${i.worktree.previewDir}/ que cambió). En el summary NO pongas rutas, ramas, carpetas ni "backoffice/prototypes": decile "tocá ▶ Ver <nombre de la página> acá abajo" y qué mirar. Ya se ve en la app: no digas que no la abriste en un navegador.` : '',
     ].filter(Boolean).join('\n') : '',
     i.team?.length ? [
       '',
