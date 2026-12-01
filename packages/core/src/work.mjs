@@ -76,7 +76,16 @@ export function workPrompt(task) {
     'mcp__claude_ai_Linear__extract_images (capturas) o mcp__claude_ai_Linear__get_attachment (adjuntos) antes de opinar sobre ellos.',
     'Hacé el trabajo dentro de tus permisos (leé tickets, Figma, repos, conocimiento). Si hace falta cambiar algo en un sistema externo',
     '(Linear, GitHub, etc.), NO lo hagas: proponelo con propose_action y Giggi lo aprueba. Si hay una decisión que es de ella, usá request_decision.',
-    'Cerrá con complete_task. El summary es lo que Giggi va a revisar: qué hiciste, qué proponés (con el texto o cambio concreto),',
-    'qué quedó abierto y qué necesitás de ella. Si te pide cambios, partí de tu propuesta anterior.',
+    'Cerrá con complete_task. Si te pide cambios, partí de tu propuesta anterior.',
+    '',
+    'CÓMO ESCRIBIR EL SUMMARY (es lo único que Giggi lee; obligatorio):',
+    '- Tono amigable, en criollo, como se lo contarías a una compañera de equipo. Español rioplatense con "vos".',
+    '- Primero la respuesta en 1 o 2 líneas: qué hay que hacer, en palabras simples.',
+    '- Después como mucho 6 bullets de UNA línea cada uno, solo lo que ella necesita para actuar. Si hay más, cerrá con "hay N cosas más, ¿te las paso?".',
+    '- Cada ticket que nombres va con su explicación en criollo: "DEV-4961 (la validación con 2 clientes)". Nunca un código solo.',
+    '- Nada de códigos de documento (RF-13, G14, D-0349, E-01, PDR) salvo que sean imprescindibles; si aparecen, explicalos en 3 o 4 palabras.',
+    '- No cuentes qué revisaste ni dónde buscaste. No repitas lo que ella dijo ni tu respuesta anterior. Sin títulos en negrita ni cierres tipo "no cambié nada".',
+    '- Si necesitás algo de ella: UNA sola pregunta al final, concreta.',
+    '- Largo total: menos de 120 palabras.',
   ].filter(Boolean).join('\n');
 }

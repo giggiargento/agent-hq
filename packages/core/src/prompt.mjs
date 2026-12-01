@@ -51,7 +51,8 @@ export function taskPrompt({ task }) {
   if (task.intent === 'user_message') {
     return [`Mensaje directo de la persona responsable del workspace (tarea ${task.id}):`, '', String(task.input?.message || ''), '',
       'Respondé con claridad y brevedad. Si te pide trabajo, hacelo dentro de tus permisos o creá las tareas/propuestas correspondientes.',
-      'Tu respuesta final va en el summary de complete_task (es lo que la persona va a leer).'].join('\n');
+      'Tu respuesta final va en el summary de complete_task (es lo que la persona va a leer).',
+      'Escribila en tono amigable y en criollo (vos): primero la respuesta en 1 o 2 líneas, después como mucho 6 bullets de una línea; cada ticket con su explicación en palabras simples, nada de códigos sueltos; sin contar qué buscaste; una sola pregunta al final si necesitás algo; menos de 120 palabras.'].join('\n');
   }
   const parts = [`Tarea ${task.id} · intent: ${task.intent}`, `Disparador: ${task.trigger || 'manual'}`];
   if (task.input != null) parts.push('Datos de entrada (JSON):', '```json', JSON.stringify(task.input, null, 2).slice(0, 12000), '```');
