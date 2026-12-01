@@ -3,40 +3,127 @@
   "$id": "agentcore/v1/workspace",
   "title": "Workspace",
   "type": "object",
-  "required": ["apiVersion", "id", "name", "engine", "runtime"],
+  "required": [
+    "apiVersion",
+    "id",
+    "name",
+    "engine",
+    "runtime"
+  ],
   "additionalProperties": false,
   "properties": {
-    "apiVersion": { "const": "agentcore/v1" },
-    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}$" },
-    "name": { "type": "string" },
-    "description": { "type": "string" },
-    "engine": { "type": "string", "description": "Semver range of agent-core accepted by this workspace" },
-    "language": { "type": "string", "description": "Default language for agent output, e.g. es-AR" },
+    "apiVersion": {
+      "const": "agentcore/v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "engine": {
+      "type": "string",
+      "description": "Semver range of agent-core accepted by this workspace"
+    },
+    "language": {
+      "type": "string",
+      "description": "Default language for agent output, e.g. es-AR"
+    },
     "runtime": {
       "type": "object",
-      "required": ["claudeConfigDir", "dataDir"],
+      "required": [
+        "claudeConfigDir",
+        "dataDir"
+      ],
       "additionalProperties": false,
       "properties": {
-        "claudeConfigDir": { "type": "string" },
-        "dataDir": { "type": "string" },
-        "claudeBin": { "type": "string", "description": "Optional explicit path to the claude executable" },
-        "defaultModel": { "type": "string", "default": "sonnet" },
-        "sensorModel": { "type": "string", "default": "haiku" },
-        "maxParallelRuns": { "type": "integer", "minimum": 1, "maximum": 8, "default": 2 },
-        "dailyRunBudget": { "type": "integer", "minimum": 1 },
-        "maxDelegationDepth": { "type": "integer", "minimum": 0, "maximum": 5, "default": 2 },
-        "mode": { "enum": ["controlled", "continuous"], "default": "controlled", "description": "controlled: only manual cycles/runs; continuous: scheduler runs sensors and queue on its own" },
-        "applyEnabled": { "type": "boolean", "default": false, "description": "Whether approved external actions are executed by the Applier" },
-        "dedupeCooldownMinutes": { "type": "integer", "minimum": 0, "default": 60 },
-        "maxTasksPerRun": { "type": "integer", "minimum": 0, "default": 5 },
-        "port": { "type": "integer", "default": 4317 },
+        "claudeConfigDir": {
+          "type": "string"
+        },
+        "dataDir": {
+          "type": "string"
+        },
+        "claudeBin": {
+          "type": "string",
+          "description": "Optional explicit path to the claude executable"
+        },
+        "defaultModel": {
+          "type": "string",
+          "default": "sonnet"
+        },
+        "sensorModel": {
+          "type": "string",
+          "default": "haiku"
+        },
+        "maxParallelRuns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 2
+        },
+        "dailyRunBudget": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxDelegationDepth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "default": 2
+        },
+        "mode": {
+          "enum": [
+            "controlled",
+            "continuous"
+          ],
+          "default": "controlled",
+          "description": "controlled: only manual cycles/runs; continuous: scheduler runs sensors and queue on its own"
+        },
+        "applyEnabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether approved external actions are executed by the Applier"
+        },
+        "dedupeCooldownMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 60
+        },
+        "maxTasksPerRun": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 5
+        },
+        "port": {
+          "type": "integer",
+          "default": 4317
+        },
         "activeHours": {
           "type": "object",
           "properties": {
-            "timezone": { "type": "string" },
-            "weekdays": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 6 } },
-            "from": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
-            "to": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" }
+            "timezone": {
+              "type": "string"
+            },
+            "weekdays": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              }
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^\\d{2}:\\d{2}$"
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^\\d{2}:\\d{2}$"
+            }
           }
         }
       }
@@ -45,72 +132,173 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "read": { "type": "array", "items": { "$ref": "#/$defs/pathRef" } },
-        "write": { "type": "array", "items": { "$ref": "#/$defs/pathRef" } }
+        "read": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pathRef"
+          }
+        },
+        "write": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pathRef"
+          }
+        }
       }
     },
-    "goals": { "type": "array", "items": { "type": "string" } },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "authorization": {
       "type": "object",
       "description": "Corporate authorization gates. working=false keeps Working Mode locked.",
       "properties": {
-        "working": { "type": "boolean", "default": false },
-        "fallback": { "enum": ["rest", "sandbox"], "default": "rest" },
-        "note": { "type": "string" }
+        "working": {
+          "type": "boolean",
+          "default": false
+        },
+        "fallback": {
+          "enum": [
+            "rest",
+            "sandbox"
+          ],
+          "default": "rest"
+        },
+        "note": {
+          "type": "string"
+        }
       }
     },
     "schedule": {
       "type": "object",
       "properties": {
-        "timezone": { "type": "string" },
-        "days": { "type": "object", "description": "Keys: sun..sat or ranges like mon-fri; values { mode: working|sandbox|rest, from, to, autonomy: auto|on_demand }" },
-        "outsideHours": { "enum": ["rest", "sandbox"] }
+        "timezone": {
+          "type": "string"
+        },
+        "days": {
+          "type": "object",
+          "description": "Keys: sun..sat or ranges like mon-fri; values { mode: working|sandbox|rest, from, to, autonomy: auto|on_demand }"
+        },
+        "outsideHours": {
+          "enum": [
+            "rest",
+            "sandbox"
+          ]
+        }
       }
     },
     "sandbox": {
       "type": "object",
       "properties": {
-        "budgets": { "type": "object", "properties": { "dailyRuns": { "type": "integer" }, "dailyCostUsd": { "type": "number" } } },
-        "replayByDefault": { "type": "boolean", "default": true }
+        "budgets": {
+          "type": "object",
+          "properties": {
+            "dailyRuns": {
+              "type": "integer"
+            },
+            "dailyCostUsd": {
+              "type": "number"
+            }
+          }
+        },
+        "replayByDefault": {
+          "type": "boolean",
+          "default": true
+        }
       }
     },
     "models": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "default": { "type": "string" },
-        "byIntent": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Keys: '<intent>' or '<agentId>.<intent>'" },
+        "default": {
+          "type": "string"
+        },
+        "byIntent": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Keys: '<intent>' or '<agentId>.<intent>'"
+        },
         "escalation": {
           "type": "object",
           "properties": {
-            "allowed": { "type": "array", "items": { "type": "string" } },
-            "maxPerDay": { "type": "integer", "minimum": 0 }
+            "allowed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maxPerDay": {
+              "type": "integer",
+              "minimum": 0
+            }
           }
         },
-        "forbidden": { "type": "array", "items": { "type": "string" }, "description": "Never used without explicit authorization (e.g. fable)" }
+        "forbidden": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Never used without explicit authorization (e.g. fable)"
+        }
       }
     },
     "budgets": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "dailyRuns": { "type": "integer", "minimum": 0 },
-        "dailyCostUsd": { "type": "number", "minimum": 0, "description": "List-price estimate (subscription is not billed per token); quota proxy" },
-        "pauseOnSubscriptionLimitMinutes": { "type": "integer", "minimum": 1, "default": 60 }
+        "dailyRuns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dailyCostUsd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "List-price estimate (subscription is not billed per token); quota proxy"
+        },
+        "pauseOnSubscriptionLimitMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 60
+        }
       }
     },
     "skills": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "source"],
+        "required": [
+          "name",
+          "source"
+        ],
         "additionalProperties": false,
         "properties": {
-          "name": { "type": "string" },
-          "source": { "enum": ["user", "path", "org", "project"] },
-          "path": { "type": "string" },
-          "cwd": { "type": "string", "description": "For project skills: repo the skill must run in" },
-          "notes": { "type": "string" }
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "user",
+              "path",
+              "org",
+              "project"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string",
+            "description": "For project skills: repo the skill must run in"
+          },
+          "notes": {
+            "type": "string"
+          }
         }
       }
     },
@@ -118,14 +306,34 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "match"],
+        "required": [
+          "id",
+          "match"
+        ],
         "additionalProperties": false,
         "properties": {
-          "id": { "type": "string" },
-          "match": { "type": "string", "description": "Case-insensitive substring matched against MCP server names" },
-          "required": { "type": "boolean", "default": false },
-          "probeTool": { "type": "string", "description": "Read-only MCP tool used by health checks to confirm real access" },
-          "mode": { "enum": ["read", "propose"], "default": "read" }
+          "id": {
+            "type": "string"
+          },
+          "match": {
+            "type": "string",
+            "description": "Case-insensitive substring matched against MCP server names"
+          },
+          "required": {
+            "type": "boolean",
+            "default": false
+          },
+          "probeTool": {
+            "type": "string",
+            "description": "Read-only MCP tool used by health checks to confirm real access"
+          },
+          "mode": {
+            "enum": [
+              "read",
+              "propose"
+            ],
+            "default": "read"
+          }
         }
       }
     },
@@ -133,36 +341,143 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "kind"],
+        "required": [
+          "id",
+          "kind"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "kind": { "enum": ["deterministic", "llm", "cron"] },
-          "schedule": { "type": "string", "description": "cron expression or interval like 30m" },
-          "description": { "type": "string" },
-          "emits": { "type": "string", "description": "Event name emitted with the diff" },
-          "enabled": { "type": "boolean", "default": true },
-          "baseline": { "type": "boolean", "description": "First run only stores a snapshot (default: true for command/http, false for llm)" },
-          "type": { "enum": ["command", "http", "llm", "cron"], "description": "Implementation (deterministic: command|http)" },
-          "command": { "type": "string", "description": "command: shell command whose stdout lines are the items" },
-          "cwd": { "type": "string", "description": "command: path id from paths.read" },
-          "url": { "type": "string", "description": "http: URL whose JSON/text is hashed" },
-          "itemsPath": { "type": "string", "description": "http: dot path to an object/array of items in the JSON" },
-          "prompt": { "type": "string", "description": "llm: what to list; must return items with stable ids" },
-          "tools": { "type": "array", "items": { "type": "string" }, "description": "llm: read-only tools allowed" },
-          "model": { "type": "string" }
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "deterministic",
+              "llm",
+              "cron"
+            ]
+          },
+          "schedule": {
+            "type": "string",
+            "description": "cron expression or interval like 30m"
+          },
+          "description": {
+            "type": "string"
+          },
+          "emits": {
+            "type": "string",
+            "description": "Event name emitted with the diff"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "baseline": {
+            "type": "boolean",
+            "description": "First run only stores a snapshot (default: true for command/http, false for llm)"
+          },
+          "type": {
+            "enum": [
+              "command",
+              "http",
+              "llm",
+              "cron"
+            ],
+            "description": "Implementation (deterministic: command|http)"
+          },
+          "command": {
+            "type": "string",
+            "description": "command: shell command whose stdout lines are the items"
+          },
+          "cwd": {
+            "type": "string",
+            "description": "command: path id from paths.read"
+          },
+          "url": {
+            "type": "string",
+            "description": "http: URL whose JSON/text is hashed"
+          },
+          "itemsPath": {
+            "type": "string",
+            "description": "http: dot path to an object/array of items in the JSON"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "llm: what to list; must return items with stable ids"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "llm: read-only tools allowed"
+          },
+          "model": {
+            "type": "string"
+          }
         }
       }
+    },
+    "github": {
+      "type": "object",
+      "description": "GitHub: org where the PRs live (PRs tab, CodeRabbit replies).",
+      "properties": {
+        "org": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dailyReport": {
+      "type": "object",
+      "description": "Daily report sources: author email and repos to read.",
+      "properties": {
+        "authorEmail": {
+          "type": "string"
+        },
+        "repos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "path"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "github": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
     }
   },
   "$defs": {
     "pathRef": {
       "type": "object",
-      "required": ["id", "path"],
+      "required": [
+        "id",
+        "path"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string" },
-        "path": { "type": "string" },
-        "notes": { "type": "string" }
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
       }
     }
   }

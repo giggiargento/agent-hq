@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { get, post, type Snapshot } from '../api/client';
 import { Linkify, type Act } from './common';
 import { usePlain, Untranslated } from './plain';
+import { WorkThread } from './WorkThread';
 
 export interface TicketLite { key: string; title: string; state?: string; assignee?: string; priority?: number; cycle?: { number: number; name: string; startsAt: string; endsAt: string }; url?: string; team?: string; initiative?: string }
 const PRIO = ['Sin prioridad', 'Urgente', 'Alta', 'Media', 'Baja'];
@@ -14,13 +15,11 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
   const [entity, setEntity] = useState<{ data: any; body: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [agentId, setAgentId] = useState(snap.agents.find((a) => a.id === 'product-ops')?.id || snap.agents[0]?.id || '');
-  const [text, setText] = useState(`Revisá el ticket ${t.key} — ${t.title}`);
   const poll = useRef<number | undefined>(undefined);
   const id = `tk-${t.key.toLowerCase()}`;
   const real = snap.instance === 'real';
   const readEntity = () => get(`/api/entity?type=ticket&id=${id}`, 'real').then((e) => { setEntity(e); return e; }).catch(() => null);
-  useEffect(() => { setEntity(null); setLoading(false); setErr(null); setText(`Revisá el ticket ${t.key} — ${t.title}`); readEntity(); return () => window.clearInterval(poll.current); }, [t.key]);
+  useEffect(() => { setEntity(null); setLoading(false); setErr(null); readEntity(); return () => window.clearInterval(poll.current); }, [t.key]);
 
   const loadDetail = async () => {
     setErr(null);
@@ -35,7 +34,6 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
       else if (Date.now() - started > 180000) { window.clearInterval(poll.current); setLoading(false); setErr('No llegó el detalle (revisá Actividad).'); }
     }, 4000);
   };
-  const ask = () => act(() => post(`/api/agents/${agentId}/tasks`, { intent: 'user_request', input: { instruction: text.trim(), ticket: { key: t.key, title: t.title, url: t.url } }, instance: snap.instance }), `Tarea creada para ${names[agentId] || agentId}`);
   const { on } = usePlain();
   const detailAt = entity?.data?.detailAt;
   const rawBody = (entity?.body || '').trim();
@@ -70,10 +68,9 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
         </div>
         {err && <div className="banner stopped small">{err}</div>}
 
-        <div className="label" style={{ marginTop: 8 }}>Pedir a un agente</div>
-        <select className="select" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agente">{snap.agents.map((a) => <option key={a.id} value={a.id}>{names[a.id] || a.name}</option>)}</select>
-        <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} aria-label="Instrucción" style={{ marginTop: 6, resize: 'vertical' }} />
-        <button className="btn primary" style={{ marginTop: 6 }} disabled={!text.trim() || !agentId} onClick={ask}>Enviar tarea</button>
+        <WorkThread refId={`ticket:${t.key}`} title={`${t.key} ${t.title}`} snap={snap} names={names} act={act}
+          context={{ ticket: { key: t.key, title: t.title, state: t.state, url: t.url, team: t.team, cycle: t.cycle?.name }, description: body.slice(0, 4000) || undefined }}
+          firstText={`Trabajá el ticket ${t.key}: revisalo y proponé cómo resolverlo (qué cambiar, en qué pantallas y el texto concreto si aplica).`} />
       </aside>
     </div>
   );

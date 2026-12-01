@@ -1,0 +1,91 @@
+// Work thread with an agent on a ticket or an inbox decision: assign → agent works and proposes → Giggi reviews,
+// replies (ping-pong) and approves. Backed by /api/work (one task per message; the agent gets the conversation so far).
+import { useEffect, useRef, useState } from 'react';
+import { get, post, type Decision, type Snapshot } from '../api/client';
+import { DecisionCard, Linkify, type Act } from './common';
+
+interface Turn { id: string; agentId: string; message: string; status: string; reply: string | null; error: string | null; createdAt: string; finishedAt: string | null }
+interface Thread { ref: string; turns: Turn[]; decisions: Decision[]; review: { status: 'approved' | 'changes'; note?: string; at: string } | null }
+
+/** The right agent for a ticket, from its title tags ([UX], [DS], [FE], [QA]…); falls back to the Orquestador. */
+export function suggestAgent(title: string, agents: Snapshot['agents']) {
+  const on = (id: string) => agents.find((a) => a.id === id && a.enabled)?.id;
+  const t = title.toUpperCase();
+  const pick = /\[UX\]|RESEARCH|ENTREVISTA/.test(t) ? on('ux-research')
+    : /\[DS\]|^DS:|DESIGN SYSTEM|WHALEMATE-UI/.test(t) ? on('ds-audit')
+    : /\[FE\]|\[BE\]/.test(t) ? on('frontend')
+    : /\[QA\]/.test(t) ? on('qa')
+    : /ESTRATEGIA|ROADMAP|OKR/.test(t) ? on('product-strategy') : undefined;
+  return pick || on('orchestrator') || agents.find((a) => a.enabled)?.id || '';
+}
+
+const RUNNING = new Set(['queued', 'running']);
+
+export function WorkThread({ refId, title, context, snap, names, act, firstText }: {
+  refId: string; title: string; context?: any; snap: Snapshot; names: Record<string, string>; act: Act; firstText: string;
+}) {
+  const [th, setTh] = useState<Thread | null>(null);
+  const [agentId, setAgentId] = useState(() => suggestAgent(title, snap.agents));
+  const [text, setText] = useState(firstText);
+  const [err, setErr] = useState('');
+  const timer = useRef<number | undefined>(undefined);
+  const load = () => get<Thread>(`/api/work?ref=${encodeURIComponent(refId)}`, 'real').then((t) => { setTh(t); return t; }).catch(() => null);
+  useEffect(() => { setTh(null); setText(firstText); setAgentId(suggestAgent(title, snap.agents)); load(); }, [refId]);
+  const busy = !!th?.turns.some((t) => RUNNING.has(t.status));
+  useEffect(() => { window.clearInterval(timer.current); if (busy) timer.current = window.setInterval(load, 5000); return () => window.clearInterval(timer.current); }, [busy]);
+  useEffect(() => { const last = th?.turns.at(-1); if (last && agentId === suggestAgent(title, snap.agents)) setAgentId(last.agentId); }, [th?.turns.length]);
+
+  const working = snap.mode.mode === 'working';
+  const send = async () => {
+    setErr('');
+    try { await post('/api/work', { ref: refId, agentId, instruction: text.trim(), title, context }); setText(''); load(); }
+    catch (e: any) { setErr(e.message); }
+  };
+  const review = (status: 'approved' | 'changes') => act(() => post('/api/work/review', { ref: refId, status }).then(load), status === 'approved' ? 'Trabajo aprobado' : 'Marcado para cambios');
+  const enabled = snap.agents.filter((a) => a.enabled);
+  const has = !!th?.turns.length;
+  const last = th?.turns.at(-1);
+
+  return (
+    <div className="work">
+      <div className="row" style={{ marginTop: 8 }}>
+        <div className="label grow">Trabajo con agente</div>
+        {th?.review?.status === 'approved' && <span className="chip" style={{ color: 'var(--ok, #3c8d5a)' }}>✓ aprobado</span>}
+      </div>
+      {th?.turns.map((t) => (
+        <div key={t.id} style={{ marginBottom: 6 }}>
+          <div className="bubble me small"><b>Vos → {names[t.agentId] || t.agentId}:</b> <Linkify text={t.message} /></div>
+          <div className="bubble small pre" style={{ marginTop: 4 }}>
+            <b>{names[t.agentId] || t.agentId}:</b>{' '}
+            {t.reply ? <Linkify text={t.reply} /> : t.status === 'running' ? <span className="mute">trabajando… (puede tardar unos minutos)</span>
+              : t.status === 'queued' ? <span className="mute">en cola, arranca en un momento</span>
+              : <span style={{ color: 'var(--coral)' }}>{t.error || t.status}</span>}
+          </div>
+        </div>
+      ))}
+      {!!th?.decisions.length && <>
+        <div className="small mute" style={{ margin: '4px 0' }}>Lo que propone (aprobalo acá; se aplica solo lo que aprobás):</div>
+        {th.decisions.map((d) => <DecisionCard key={d.id} d={d} instance="real" act={(fn, ok) => act(() => fn().then((x) => { load(); return x; }), ok)} compact={false} />)}
+      </>}
+      {has && !busy && th?.review?.status !== 'approved' && (
+        <div className="row" style={{ margin: '4px 0' }}>
+          <span className="small mute grow">¿Está bien lo que hizo {names[last!.agentId] || last!.agentId}?</span>
+          <button className="btn ok sm" onClick={() => review('approved')}>Aprobar trabajo</button>
+        </div>
+      )}
+      {!working ? <div className="small mute">Para asignar trabajo pasá a Working Mode.</div> : (
+        <>
+          <div className="row" style={{ marginTop: 4 }}>
+            <select className="select" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agente">
+              {enabled.map((a) => <option key={a.id} value={a.id}>{names[a.id] || a.name}{a.id === suggestAgent(title, snap.agents) ? ' (sugerido)' : ''}</option>)}
+            </select>
+            <span className="small mute grow">{has ? 'Respondele o pedile cambios' : 'Asignale el trabajo'}</span>
+          </div>
+          <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={has ? 'Ej.: el texto está bien, pero sacá la parte de… / probá otra opción con…' : ''} aria-label="Mensaje al agente" style={{ marginTop: 6, resize: 'vertical', width: '100%' }} />
+          <button className="btn primary sm" style={{ marginTop: 6 }} disabled={!text.trim() || !agentId || busy} onClick={send}>{busy ? 'Esperando respuesta…' : has ? 'Enviar' : 'Poner a trabajar'}</button>
+          {err && <div className="small" style={{ color: 'var(--coral)', marginTop: 4 }}>{err}</div>}
+        </>
+      )}
+    </div>
+  );
+}

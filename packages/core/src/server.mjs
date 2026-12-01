@@ -12,6 +12,7 @@ import { listTickets } from './tickets.mjs';
 import { syncLinearTickets, loadTicketDetail } from './linear-sync.mjs';
 import { translatePlain, untranslated } from './plain.mjs';
 import { openLink } from './open-link.mjs';
+import { WORK_INTENT, sendWork, workThread, workIndex, reviewWork } from './work.mjs';
 import { generateDailyReport, readReports, dailyDue, dayOf } from './daily-report.mjs';
 import { planUsage, PLAN_WEEKLY_STOP } from './budget.mjs';
 import { syncPrs, nextPrToPropose, proposeReplies } from './github-prs.mjs';
@@ -141,6 +142,8 @@ export function startServer(cores, { port, onShutdown } = {}) {
         real.store.setFlag('daily.lastAttempt', { date: dayOf() });
         return background('real', 'daily-report', async () => { const r = await generateDailyReport(real); real.log('[daily] ' + JSON.stringify(r)); });
       }
+      const queuedWork = real.store.listTasks({ status: 'queued', limit: 50 }).find((t) => t.intent === WORK_INTENT); // work Giggi assigned but that hasn't run yet
+      if (queuedWork) return background('real', 'work:' + queuedWork.agentId, () => real.runQueue({ manual: true, agentId: queuedWork.agentId, maxRuns: 1 }));
       const pr = nextPrToPropose(real); // Frontend drafts replies to the CodeRabbit comments, one PR per tick
       if (pr) return background('real', 'rabbit-replies', async () => { const r = await proposeReplies(real, pr); real.log('[rabbit] ' + JSON.stringify(r)); });
       const u = untranslated(real);
@@ -187,6 +190,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const week = real.store.one('SELECT COUNT(*) AS runs, COALESCE(SUM(cost_usd),0) AS costUsd, COALESCE(SUM(input_tokens + output_tokens + cache_read_tokens + cache_creation_tokens),0) AS tokens FROM runs WHERE started_at >= ?', since);
         return json(res, 200, { plan: planUsage(real.store), stopAt: PLAN_WEEKLY_STOP, week });
       }
+      if (req.method === 'GET' && p === '/api/work') { const ref = url.searchParams.get('ref'); return json(res, 200, ref ? workThread(real, ref) : { threads: workIndex(real) }); }
       if (req.method === 'GET' && p === '/api/daily') return json(res, 200, { entries: readReports(real.ws.root), generating: busy.real === 'daily-report', last: real.store.getFlag('daily.last') || null });
       if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, proposed: real.store.getFlag('github.proposed') || {}, syncing: prsBusy || busy.real === 'rabbit-replies' });
       if (req.method === 'GET' && p === '/api/plain') return json(res, 200, real.store.getFlag('plain.items') || {});
@@ -289,6 +293,13 @@ export function startServer(cores, { port, onShutdown } = {}) {
         if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' });
         return json(res, 202, background('real', 'daily-report', async () => { const r = await generateDailyReport(real); real.log('[daily] ' + JSON.stringify(r)); }));
       }
+      // Work threads (assign a ticket/decision to an agent, review, ping-pong). Real data only, Working Mode.
+      if (p === '/api/work') {
+        const g = workGate('real'); if (g) return json(res, 409, { error: g });
+        try { const t = sendWork(real, body); background('real', 'work:' + t.agentId, () => real.runQueue({ manual: true, agentId: t.agentId, maxRuns: 1 })); return json(res, 200, { task: t }); }
+        catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if (p === '/api/work/review') { try { return json(res, 200, reviewWork(real, body.ref, body)); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (p === '/api/open') { try { return json(res, 200, openLink(body.url)); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (p === '/api/prs/sync') { refreshPrs(); return json(res, 202, { started: true }); }
       if (p === '/api/plain/translate') {

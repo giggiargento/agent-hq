@@ -1,3 +1,4 @@
+import { WORK_INTENT, workPrompt } from './work.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -46,6 +47,7 @@ export function systemPrompt({ ws, agent }) {
 }
 
 export function taskPrompt({ task }) {
+  if (task.intent === WORK_INTENT) return workPrompt(task);
   if (task.intent === 'user_message') {
     return [`Mensaje directo de la persona responsable del workspace (tarea ${task.id}):`, '', String(task.input?.message || ''), '',
       'Respondé con claridad y brevedad. Si te pide trabajo, hacelo dentro de tus permisos o creá las tareas/propuestas correspondientes.',

@@ -27,7 +27,7 @@ export function InboxWindow({ snap, onClose, act }: WinProps) {
       </div>
       {!snap.workspace.applyEnabled && <div className="banner locked" style={{ margin: '8px 4px' }}><Icon name="lock" size={14} />Aprobar registra tu decisión; nada se escribe en sistemas externos (aplicación manual).</div>}
       <div className="sep" />
-      {list.length ? list.map((d) => <DecisionCard key={d.id} d={d} instance={snap.instance} act={act} />) : <Empty icon="inbox">{tab === 'open' ? 'Bandeja vacía. ¡Todo en orden!' : 'Sin decisiones resueltas.'}</Empty>}
+      {list.length ? list.map((d) => <DecisionCard key={d.id} d={d} instance={snap.instance} act={act} snap={snap} />) : <Empty icon="inbox">{tab === 'open' ? 'Bandeja vacía. ¡Todo en orden!' : 'Sin decisiones resueltas.'}</Empty>}
     </Window>
   );
 }

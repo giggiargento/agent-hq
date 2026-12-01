@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { post, type Decision, type Task } from '../api/client';
+import { post, type Decision, type Snapshot, type Task } from '../api/client';
+import { WorkThread } from './WorkThread';
 import { Icon } from '../ui/icons';
 import { ago, StatePill } from '../ui/kit';
 import { usePlain, Untranslated } from './plain';
@@ -27,7 +28,8 @@ export function Linkify({ text }: { text: string }) {
 }
 const keysIn = (...parts: unknown[]) => Array.from(new Set(parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p ?? ''))).join(' ').match(KEY_RE) || []));
 
-export function DecisionCard({ d, instance, act, compact }: { d: Decision; instance: string; act: Act; compact?: boolean }) {
+export function DecisionCard({ d, instance, act, compact, snap }: { d: Decision; instance: string; act: Act; compact?: boolean; snap?: Snapshot }) {
+  const [work, setWork] = useState(false);
   const [note, setNote] = useState('');
   const [choice, setChoice] = useState(d.options?.[0] || '');
   const [showArgs, setShowArgs] = useState(d.proposedAction?.tool === 'github.reply');
@@ -59,6 +61,9 @@ export function DecisionCard({ d, instance, act, compact }: { d: Decision; insta
             : <pre className="px-inset mono pre" style={{ padding: 8, maxHeight: 200, overflow: 'auto' }}>{JSON.stringify(d.proposedAction.args, null, 2)}</pre>)}
         </div>
       )}
+      {snap && snap.instance === 'real' && d.status === 'open' && <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => setWork(!work)} data-tip="Que un agente lo trabaje y te proponga; después lo revisás y aprobás">{work ? 'Ocultar trabajo con agente' : 'Trabajar con un agente'}</button>}
+      {work && snap && <WorkThread refId={`decision:${d.id}`} title={d.title} snap={snap} names={Object.fromEntries(snap.agents.map((a) => [a.id, a.name]))} act={act}
+        context={{ decision: { title: d.title, context: d.context, proposedAction: d.proposedAction, agent: d.agentId } }} firstText={`Trabajá esta decisión: analizala y proponé qué hacer, con el texto o cambio concreto.`} />}
       {d.status === 'open' ? (
         <div className="row" style={{ marginTop: 8 }}>
           {d.options?.length ? <select className="select" value={choice} onChange={(e) => setChoice(e.target.value)} aria-label="Opción">{d.options.map((o) => <option key={o}>{o}</option>)}</select> : null}
