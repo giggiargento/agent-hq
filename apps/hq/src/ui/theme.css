@@ -431,3 +431,14 @@ a, .lnk { color: var(--c-sky-d); }
 .drawer.proto-view { width: min(1280px, 100%); height: 92vh; max-height: 92vh; }
 .drawer.proto-view iframe { flex: 1 1 auto; width: 100%; margin-top: 8px; border: 2px solid rgba(90, 60, 40, .35); background: #fff; }
 .drawer.proto-view > iframe { flex-shrink: 1; }
+
+.bell-wrap { position: relative; }
+.bell { position: relative; font-size: 15px; }
+.bell .badge { position: absolute; top: -4px; right: -6px; }
+.bell-panel { position: absolute; right: 0; top: calc(100% + 6px); z-index: 80; width: min(420px, 92vw); max-height: 70vh; overflow: auto; background: #fff6e6; padding: 10px 12px; }
+.bell-perm { background: rgba(255, 226, 122, .45); padding: 6px 8px; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.bell-list { display: flex; flex-direction: column; gap: 2px; }
+.bell-item { display: flex; gap: 8px; align-items: flex-start; width: 100%; padding: 6px; background: none; border: 0; border-radius: 0; cursor: pointer; font: inherit; color: inherit; }
+.bell-item:hover { background: rgba(255, 226, 122, .35); }
+.bell-item.unread { background: rgba(120, 170, 255, .14); }
+.bell-item.unread b::before { content: '● '; color: var(--coral, #e0644f); }

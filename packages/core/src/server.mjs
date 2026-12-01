@@ -13,6 +13,7 @@ import { syncLinearTickets, loadTicketDetail, setTicketState, TICKET_STATES } fr
 import { translatePlain, untranslated } from './plain.mjs';
 import { openLink } from './open-link.mjs';
 import { WORK_INTENT, sendWork, workThread, workIndex, reviewWork, documentIndex } from './work.mjs';
+import { notificationFor, pushNotification, listNotifications, markRead, windowsToast } from './notify.mjs';
 import { worktreeSpec, worktreeInfo, readPreview, mergeWorktree, removeWorktree } from './worktree.mjs';
 import { generateDailyReport, readReports, dailyDue, dayOf } from './daily-report.mjs';
 import { planUsage, PLAN_WEEKLY_STOP } from './budget.mjs';
@@ -35,6 +36,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
   const token = readFileSync(tokenFile, 'utf8').trim();
   const busy = { real: null, sandbox: null };
   const clients = new Set();
+  let appCanNotify = false; // the app window reports whether it may show Windows notifications itself
   let replay = null; // { timer, startedAt, total, sent, speed }
 
   const mode = () => resolveMode({ ws: real.W, store: real.store });
@@ -114,7 +116,12 @@ export function startServer(cores, { port, onShutdown } = {}) {
   let lastMode = mode().mode;
   setInterval(() => {
     for (const [name, core] of Object.entries(cores)) {
-      for (const e of core.store.eventsSince(cursors[name], 300)) { cursors[name] = e.seq; broadcast({ ...e, instance: name }); }
+      for (const e of core.store.eventsSince(cursors[name], 300)) {
+        cursors[name] = e.seq; broadcast({ ...e, instance: name });
+        if (name !== 'real') continue;
+        if (e.type === 'notification') { if (!clients.size || !appCanNotify) windowsToast(e.payload?.title, e.payload?.body); continue; } // app closed or without permission: Windows toast from the engine
+        try { const n = notificationFor(real, e); if (n) pushNotification(real.store, n); } catch (err) { real.log('[notify] ' + err.message); }
+      }
     }
     const m = mode().mode;
     if (m !== lastMode) { // schedule boundary crossed
@@ -145,7 +152,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         return background('real', 'apply', async () => { const r = await real.applyApproved(); real.log('[auto apply] ' + JSON.stringify(r)); });
       if (dailyDue(real)) { // daily report once per weekday, first thing in the morning
         real.store.setFlag('daily.lastAttempt', { date: dayOf() });
-        return background('real', 'daily-report', async () => { const r = await generateDailyReport(real); real.log('[daily] ' + JSON.stringify(r)); });
+        return background('real', 'daily-report', async () => { const r = await generateDailyReport(real); real.log('[daily] ' + JSON.stringify(r)); if (r?.ok !== false && !r?.error) pushNotification(real.store, { kind: 'daily', title: 'Tu daily está listo', body: 'Abrilo en la pestaña Daily para copiarlo.' }); });
       }
       const queuedWork = real.store.listTasks({ status: 'queued', limit: 50 }).find((t) => t.intent === WORK_INTENT); // work Giggi assigned but that hasn't run yet
       if (queuedWork) return background('real', 'work:' + queuedWork.agentId, () => real.runQueue({ manual: true, agentId: queuedWork.agentId, maxRuns: 1 }));
@@ -204,6 +211,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
         return json(res, 200, { plan: planUsage(real.store), stopAt: PLAN_WEEKLY_STOP, week });
       }
       if (req.method === 'GET' && p === '/api/work') { const ref = url.searchParams.get('ref'); return json(res, 200, ref ? { ...workThread(real, ref), worktree: worktreeOf(ref) } : { threads: workIndex(real) }); }
+      if (req.method === 'GET' && p === '/api/notifications') { const all = listNotifications(real.store); return json(res, 200, { items: all, unread: all.filter((n) => !n.read).length }); }
       if (req.method === 'GET' && p === '/api/docs') return json(res, 200, { docs: documentIndex(real) });
       if (req.method === 'GET' && p === '/api/daily') return json(res, 200, { entries: readReports(real.ws.root), generating: busy.real === 'daily-report', last: real.store.getFlag('daily.last') || null });
       if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, proposed: real.store.getFlag('github.proposed') || {}, syncing: prsBusy || busy.real === 'rabbit-replies' });
@@ -305,7 +313,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
       if (p === '/api/daily/generate') {
         if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' });
         if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' });
-        return json(res, 202, background('real', 'daily-report', async () => { const r = await generateDailyReport(real); real.log('[daily] ' + JSON.stringify(r)); }));
+        return json(res, 202, background('real', 'daily-report', async () => { const r = await generateDailyReport(real); real.log('[daily] ' + JSON.stringify(r)); if (r?.ok !== false && !r?.error) pushNotification(real.store, { kind: 'daily', title: 'Tu daily está listo', body: 'Abrilo en la pestaña Daily para copiarlo.' }); }));
       }
       // Work threads (assign a ticket/decision to an agent, review, ping-pong). Real data only, Working Mode.
       if (p === '/api/work') {
@@ -329,6 +337,8 @@ export function startServer(cores, { port, onShutdown } = {}) {
         } catch (e) { return json(res, 400, { error: e.message }); }
       }
       if (p === '/api/work/review') { try { return json(res, 200, reviewWork(real, body.ref, body)); } catch (e) { return json(res, 400, { error: e.message }); } }
+      if (p === '/api/notifications/permission') { appCanNotify = body.granted === true; return json(res, 200, { ok: true }); }
+      if (p === '/api/notifications/read') return json(res, 200, markRead(real.store, body.id || null));
       if (p === '/api/docs/delete') {
         try {
           const ok = knowledgeOf(real).deleteDocument(String(body.path || ''));

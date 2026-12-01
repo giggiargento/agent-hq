@@ -13,6 +13,7 @@ import { PrsPanel, usePrs, isPrReply } from '../features/PrsPanel';
 import { usePlanUsage } from '../features/PlanUsage';
 import { DailyPanel } from '../features/DailyPanel';
 import { DocsPanel } from '../features/Docs';
+import { NotificationBell, type Notif } from '../features/Notifications';
 import { PlainToggle, usePlain, Untranslated } from '../features/plain';
 
 type Act = (fn: () => Promise<any>, ok?: string) => void;
@@ -44,6 +45,12 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
   const [panelTab, setPanelTab] = useState<string | undefined>(undefined);
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const openAgent = (id: string, t?: string) => { setPanelTab(t); setPanelAgent(id); setMenu(null); };
+  /** Bell / Windows notification clicked: go where Giggi has to look. */
+  const openNotif = (n: Notif) => {
+    if (n.ref?.startsWith('ticket:')) { window.dispatchEvent(new CustomEvent('hq:open-ticket', { detail: n.ref.slice(7) })); return; }
+    setTicket(null);
+    setTab(n.kind === 'daily' ? 'daily' : 'inbox');
+  };
   const [stripOpen, setStripOpen] = useState(() => { try { return localStorage.getItem('hq.strip') !== '0'; } catch { return true; } });
   const [stripH, setStripH] = useState(() => { try { return Math.min(420, Math.max(160, Number(localStorage.getItem('hq.stripH')) || 220)); } catch { return 220; } });
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
@@ -123,6 +130,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
         <span className="h2">Whalemate Agent HQ</span>
         <span className="small mute">{snap?.workspace.name || 'conectando…'}</span>
         <span style={{ flex: 1 }} />
+        <NotificationBell events={events} onOpen={openNotif} />
         <PlainToggle />
         <button className="btn ghost sm" onClick={() => setStripOpen((v) => !v)} data-tip="Mostrar/ocultar la oficina (tecla i)" aria-pressed={stripOpen}>{stripOpen ? 'Ocultar oficina' : 'Mostrar oficina'} <kbd>i</kbd></button>
       </header>

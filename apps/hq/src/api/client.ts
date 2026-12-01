@@ -71,7 +71,7 @@ export function useEngine(forced: 'real' | 'sandbox' | null) {
     };
     const types = ['agent.state', 'task.created', 'task.updated', 'decision.created', 'decision.resolved', 'run.started', 'run.finished', 'sensor.diff', 'sensor.checked',
       'budget.exceeded', 'system.paused', 'system.resumed', 'system.mode_changed', 'config.changed', 'entity.recorded', 'event.emitted',
-      'replay.started', 'replay.finished', 'replay.stopped'];
+      'replay.started', 'replay.finished', 'replay.stopped', 'notification'];
     types.forEach((t) => es.addEventListener(t, onAny as any));
     es.onerror = () => setError('Sin conexión con el motor. ¿Está abierto Agent HQ?');
     es.onopen = () => setError(null);
