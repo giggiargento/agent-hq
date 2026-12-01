@@ -17,7 +17,9 @@ const KEY_RE = /\b[A-Z][A-Z0-9]{1,9}-\d+\b/;
 
 /** CodeRabbit comment → { severity, kind, title, text }. Its body: icon + "Major · Category · Effort", bold title, paragraphs, then hidden agent prompt. */
 export function parseRabbit(body = '') {
-  const clean = String(body).replace(/<!--[\s\S]*?-->/g, '').split(/<details>/)[0];
+  // Drop hidden blocks (static-analysis evidence, agent prompt) wherever they are; the comment text can come after them.
+  let clean = String(body).replace(/<!--[\s\S]*?-->/g, '');
+  for (let i = 0; i < 5 && /<details>[\s\S]*?<\/details>/.test(clean); i++) clean = clean.replace(/<details>(?:(?!<details>)[\s\S])*?<\/details>/g, '');
   const head = clean.match(/<\/picture>\s*([^*]+)\*\*((?:\s*·\s*\*\*[^*]+\*\*)*)/);
   const severity = head ? head[1].trim() : '';
   const kind = head ? (head[2].match(/\*\*([^*]+)\*\*/g) || []).map((x) => x.replace(/\*/g, '').trim()).join(' · ') : '';

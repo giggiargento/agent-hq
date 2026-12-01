@@ -11,6 +11,7 @@ import { seedSandbox } from './seed.mjs';
 import { listTickets } from './tickets.mjs';
 import { syncLinearTickets, loadTicketDetail } from './linear-sync.mjs';
 import { translatePlain, untranslated } from './plain.mjs';
+import { openLink } from './open-link.mjs';
 import { planUsage, PLAN_WEEKLY_STOP } from './budget.mjs';
 import { syncPrs, nextPrToPropose, proposeReplies } from './github-prs.mjs';
 
@@ -277,6 +278,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
       if ((m = p.match(/^\/api\/sensors\/([\w-]+)\/run$/))) { const g = workGate('real'); if (g) return json(res, 409, { error: g }); return json(res, 202, background('real', `sensor:${m[1]}`, async () => { await real.runSensors({ ids: [m[1]], force: true }); real.processTriggers(); })); }
       // Read-only Linear sync via the Claude connector (1 Haiku run). Allowed in any mode except Rest; honors kill switch and budget.
       if (p === '/api/tickets/sync') { if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' }); if (real.isStopped()) return json(res, 409, { error: 'Freno de emergencia activo.' }); return json(res, 202, background('real', 'linear-sync', async () => { const r = await syncLinearTickets(real, knowledgeOf(real)); real.log('[linear-sync] ' + JSON.stringify(r)); })); }
+      if (p === '/api/open') { try { return json(res, 200, openLink(body.url)); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (p === '/api/prs/sync') { refreshPrs(); return json(res, 202, { started: true }); }
       if (p === '/api/plain/translate') {
         if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' });
