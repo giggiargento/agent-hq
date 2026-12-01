@@ -6,6 +6,7 @@ import { Icon, WhaleAvatar } from '../ui/icons';
 import { Window, Tabs, Meter, Empty, StatePill, ago, usd } from '../ui/kit';
 import { usePlain } from './plain';
 import { DecisionCard, Linkify, TaskRow, TaskStatus, type Act } from './common';
+import { Md } from '../ui/Md';
 
 export interface WinProps { snap: Snapshot; onClose: () => void; act: Act; openAgent: (id: string, tab?: string) => void }
 const flex1 = { flex: 1 };
@@ -49,7 +50,7 @@ export function TasksWindow({ snap, onClose, act }: WinProps) {
         actions={<button className="btn sm ghost" onClick={() => setDetail(null)}>← Volver</button>}>
         <div className="row small"><TaskStatus status={t.status} /><span className="chip">prioridad {t.priority}</span><span className="chip">profundidad {t.depth}</span><span className="chip">{t.model || 'modelo —'}</span><span className="chip">{t.trigger || t.createdBy}</span></div>
         <div className="label" style={{ marginTop: 10 }}>Entrada</div><pre className="px-inset mono pre" style={{ padding: 8 }}>{JSON.stringify(t.input, null, 2)}</pre>
-        <div className="label">Resultado</div>{pl && <div className="px-inset pre small" style={{ padding: 8, marginBottom: 6 }}><b>{pl.title}</b>{pl.text && <><br /><Linkify text={pl.text} /></>}</div>}<div className="px-inset pre small" style={{ padding: 8 }}>{pl && <div className="label">Original</div>}{t.output?.summary || t.error || '—'}</div>
+        <div className="label">Resultado</div>{pl && <div className="px-inset pre small" style={{ padding: 8, marginBottom: 6 }}><b>{pl.title}</b>{pl.text && <><br /><Linkify text={pl.text} /></>}</div>}<div className="px-inset small" style={{ padding: 8 }}>{pl && <div className="label">Original</div>}<Md text={t.output?.summary || t.error || '—'} /></div>
         <div className="label" style={{ marginTop: 8 }}>Corridas</div>
         {detail.runs.map((r: any) => <div key={r.id} className="small dim">{r.id} · {r.model} · {r.turns ?? '—'} turnos · {usd(r.cost_usd)} · {r.exit || 'en curso'}</div>)}
         <div className="label" style={{ marginTop: 8 }}>Subtareas</div>
@@ -91,7 +92,7 @@ export function AgentsWindow({ snap, onClose, openAgent, act }: WinProps) {
           <div key={a.id} className="card" style={{ opacity: a.enabled ? 1 : 0.6 }}>
             <div className="row"><WhaleAvatar size={40} sleeping={!a.enabled || snap.mode.mode === 'rest'} /><div className="grow"><div className="h3">{a.name}</div><div className="small mute">{a.model} · {a.enabled ? 'activo' : 'pausado'}</div></div></div>
             <div style={{ margin: '6px 0' }}><StatePill state={a.state} /></div>
-            <div className="small dim" style={{ minHeight: 36 }}>{(a.detail || a.objective).slice(0, 90)}</div>
+            <div className="small dim" style={{ minHeight: 36 }}><Linkify text={(a.detail || a.objective).slice(0, 90)} /></div>
             <Meter value={a.usage.runs} max={a.budget.runs} label={<><span>hoy</span><span>{a.usage.runs}/{a.budget.runs ?? '∞'} · {usd(a.usage.costUsd)}</span></>} />
             <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
               <button className="btn sm" onClick={() => openAgent(a.id, 'chat')}>Chat</button>
@@ -141,7 +142,7 @@ export function InitiativesWindow({ snap, onClose }: WinProps) {
           <div className="row"><Icon name={TYPE_ICON[e.type] || 'star'} size={16} color="var(--lamp)" /><span className="chip">{e.type}</span>
             {e.kind && <span className="chip" style={{ color: e.kind === 'opinion' ? 'var(--amber)' : 'var(--teal)' }}>{e.kind}</span>}
             {e.status && <span className="chip">{e.status}</span>}<span className="grow" /><span className="small mute">{e._updatedBy} · {ago(e._updatedAt)}</span></div>
-          <div style={{ marginTop: 4 }}>{e.title || e.statement || e.summary || e.name || e.id}</div>
+          <div style={{ marginTop: 4 }}><Linkify text={String(e.title || e.statement || e.summary || e.name || e.id)} /></div>
         </button>
       )) : <Empty icon="star">Sin entidades todavía.</Empty>}
     </Window>

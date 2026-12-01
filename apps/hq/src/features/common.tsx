@@ -20,7 +20,10 @@ export function Linkify({ text }: { text: string }) {
   const out: (string | JSX.Element)[] = []; let last = 0;
   for (const m of text.matchAll(KEY_RE)) {
     out.push(text.slice(last, m.index));
-    out.push(<button key={m.index} className="tk-link" onClick={() => openTicket(m[0])} data-tip="Ver ticket">{m[0]}</button>);
+    const key = m[0];
+    out.push(<span key={m.index} role="link" tabIndex={0} className="tk-link" data-tip="Ver ticket"
+      onClick={(e) => { e.stopPropagation(); e.preventDefault(); openTicket(key); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); openTicket(key); } }}>{key}</span>);
     last = (m.index || 0) + m[0].length;
   }
   out.push(text.slice(last));
@@ -87,13 +90,20 @@ export function TaskRow({ t, onClick }: { t: Task; onClick?: () => void }) {
   const pl = on ? map[t.id] : undefined;
   return (
     <tr className={onClick ? 'click' : ''} onClick={onClick}>
-      <td><b>{t.agentId}</b><div className="small mute">{t.intent}</div></td>
+      <td><b>{t.agentId}</b><div className="small mute"><TaskLabel t={t} /></div></td>
       <td><TaskStatus status={t.status} /></td>
       <td className="small dim">{t.trigger || t.createdBy}</td>
       <td className="small dim">{ago(t.updatedAt)}</td>
-      <td className="small">{pl ? <Linkify text={pl.title} /> : <>{(t.output?.summary || t.error || '').slice(0, 120)}{on && t.output?.summary && <> <Untranslated /></>}</>}</td>
+      <td className="small">{pl ? <Linkify text={pl.title} /> : <><Linkify text={(t.output?.summary || t.error || '').slice(0, 120)} />{on && t.output?.summary && <> <Untranslated /></>}</>}</td>
     </tr>
   );
+}
+
+/** "work · DEV-4950" with the ticket linked (work threads), else the intent. */
+export function TaskLabel({ t }: { t: { intent: string; input?: any } }) {
+  const ref = String(t.input?.ref || '');
+  if (ref.startsWith('ticket:')) return <>{t.intent === 'work' ? 'trabajo' : t.intent} · <Linkify text={ref.slice(7)} /></>;
+  return <>{t.intent}</>;
 }
 
 export { StatePill };

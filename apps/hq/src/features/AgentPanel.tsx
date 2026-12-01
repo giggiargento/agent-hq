@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { get, post, type Snapshot } from '../api/client';
 import { Icon, WhaleAvatar } from '../ui/icons';
 import { Window, Tabs, Toggle, Meter, Empty, StatePill, ago, usd } from '../ui/kit';
-import { DecisionCard, TaskStatus, type Act } from './common';
+import { DecisionCard, Linkify, TaskLabel, TaskStatus, type Act } from './common';
+import { Md } from '../ui/Md';
 
 type Tab = 'now' | 'tasks' | 'results' | 'chat' | 'approvals' | 'config';
 const MODELS = ['haiku', 'sonnet', 'opus'];
@@ -60,11 +61,11 @@ export function AgentPanel({ agentId, snap, act, onClose, initialTab, onFilter }
       {tab === 'results' && (
         <div className="col">
           {d.results.length ? d.results.map((e: any) => (
-            <div key={`${e.type}-${e.id}`} className="card"><span className="chip">{e.type}</span> <b>{e.title || e.statement || e.summary || e.name || e.id}</b>
+            <div key={`${e.type}-${e.id}`} className="card"><span className="chip">{e.type}</span> <b><Linkify text={String(e.title || e.statement || e.summary || e.name || e.id)} /></b>
               <div className="small mute">{e.status || e.kind || ''} · {ago(e._updatedAt)}</div></div>
           )) : <Empty icon="book">Todavía no registró entidades.</Empty>}
           {completed.filter((t: any) => t.output?.summary).slice(0, 10).map((t: any) => (
-            <div key={t.id} className="card"><div className="label">{t.intent} · {ago(t.finishedAt)}</div><div className="pre small">{t.output.summary}</div></div>
+            <div key={t.id} className="card"><div className="label"><TaskLabel t={t} /> · {ago(t.finishedAt)}</div><Md className="small" text={t.output.summary} /></div>
           ))}
         </div>
       )}
@@ -78,8 +79,8 @@ export function AgentPanel({ agentId, snap, act, onClose, initialTab, onFilter }
 function TaskCard({ t }: { t: any }) {
   return (
     <div className="card">
-      <div className="row small"><b>{t.intent}</b><TaskStatus status={t.status} /><span className="grow" /><span className="mute">{t.trigger || t.createdBy} · {ago(t.updatedAt)}</span></div>
-      {(t.output?.summary || t.error) && <div className="small pre dim" style={{ marginTop: 4, maxHeight: 120, overflow: 'auto' }}>{t.output?.summary || t.error}</div>}
+      <div className="row small"><b><TaskLabel t={t} /></b><TaskStatus status={t.status} /><span className="grow" /><span className="mute">{t.trigger || t.createdBy} · {ago(t.updatedAt)}</span></div>
+      {(t.output?.summary || t.error) && <div className="small dim" style={{ marginTop: 4, maxHeight: 160, overflow: 'auto' }}><Md text={t.output?.summary || t.error} /></div>}
     </div>
   );
 }
@@ -105,9 +106,9 @@ function Chat({ agentId, name, chat, act, inst, canWork, mode }: { agentId: stri
         {chat.length === 0 && <div className="bubble sys">Escribile a {name}. Cada mensaje se convierte en una tarea; su respuesta aparece acá.</div>}
         {chat.map((m) => (
           <div key={m.id} className="col" style={{ gap: 0 }}>
-            <div className="bubble me">{m.message}</div>
-            {m.reply ? <div className="bubble">{m.reply}</div>
-              : m.status === 'failed' ? <div className="bubble sys">No pudo responder: {m.error}</div>
+            <div className="bubble me"><Linkify text={String(m.message || '')} /></div>
+            {m.reply ? <div className="bubble"><Md text={m.reply} /></div>
+              : m.status === 'failed' ? <div className="bubble sys">No pudo responder: <Linkify text={String(m.error || '')} /></div>
               : <div className="bubble sys">{m.status === 'running' ? 'Pensando…' : m.status === 'queued' ? 'En cola' : m.status}</div>}
           </div>
         ))}

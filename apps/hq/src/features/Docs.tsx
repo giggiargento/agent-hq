@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { get, post } from '../api/client';
 import { Empty } from '../ui/kit';
 import { Md } from '../ui/Md';
+import { Linkify } from './common';
 
 export interface DocInfo { path: string; agentId: string; taskId: string; ts: string; ref: string | null; topic: string | null }
 
@@ -68,7 +69,7 @@ export function DocsPanel({ names }: { names: Record<string, string> }) {
           {docs.map((d) => (
             <tr key={d.path} className="click" onClick={() => setOpen(d.path)}>
               <td>📄 {docName(d.path)}</td>
-              <td>{d.ref?.replace(/^ticket:/, '') || '—'}</td>
+              <td>{d.ref?.startsWith('ticket:') ? <Linkify text={d.ref.slice(7)} /> : '—'}</td>
               <td>{names[d.agentId] || d.agentId}</td>
               <td className="mute">{new Date(d.ts).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
               <td><button className="btn sm" onClick={(e) => { e.stopPropagation(); del(d); }} aria-label={`Borrar ${docName(d.path)}`} data-tip="Borrar el documento">Borrar</button></td>
