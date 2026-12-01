@@ -7,6 +7,7 @@ import { WorkThread } from './WorkThread';
 
 export interface TicketLite { key: string; title: string; state?: string; assignee?: string; priority?: number; cycle?: { number: number; name: string; startsAt: string; endsAt: string }; url?: string; team?: string; initiative?: string }
 const PRIO = ['Sin prioridad', 'Urgente', 'Alta', 'Media', 'Baja'];
+const STATES = ['Backlog', 'Todo', 'In Progress', 'In Review', 'Release', 'Done', 'Canceled'];
 const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : '');
 
 export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenInitiative, act, onClose, onChanged }: {
@@ -34,6 +35,12 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
       else if (Date.now() - started > 180000) { window.clearInterval(poll.current); setLoading(false); setErr('No llegó el detalle (revisá Actividad).'); }
     }, 4000);
   };
+  const [state, setState] = useState(t.state || '');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => setState(t.state || ''), [t.key, t.state]);
+  const changeState = (next: string) => { if (next === state) return; const prev = state; setState(next); setSaving(true);
+    act(() => post(`/api/tickets/${t.key}/state`, { state: next }).then((r) => { onChanged(); return r; }).catch((e) => { setState(prev); throw e; }).finally(() => setSaving(false)), `${t.key} → ${next} en Linear`); };
+  const inProgress = /^(In Progress|In Review|Release)$/i.test(state);
   const { on } = usePlain();
   const detailAt = entity?.data?.detailAt;
   const rawBody = (entity?.body || '').trim();
@@ -50,7 +57,11 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
         {on && plainLine && <div className="small mute" style={{ marginBottom: 6 }}>{t.title}</div>}
         {on && !plainLine && <div style={{ marginBottom: 6 }}><Untranslated /></div>}
         <div className="dgrid small">
-          <span className="mute">Estado</span><span><span className="chip">{t.state || '—'}</span></span>
+          <span className="mute">Estado</span><span>{real && snap.mode.mode !== 'rest'
+            ? <select className="select" value={state} disabled={saving} onChange={(e) => changeState(e.target.value)} aria-label="Estado en Linear" data-tip="Cambia el estado en Linear">
+                {[...new Set([...STATES, state])].map((s) => <option key={s}>{s}</option>)}
+              </select>
+            : <span className="chip">{state || '—'}</span>}{saving && <span className="small mute"> guardando en Linear…</span>}</span>
           <span className="mute">Prioridad</span><span>{PRIO[t.priority ?? 0]}</span>
           <span className="mute">Asignado</span><span>{t.assignee ? names[t.assignee] || t.assignee : 'sin asignar'}</span>
           <span className="mute">Equipo</span><span>{t.team || '—'}</span>
@@ -69,8 +80,10 @@ export function TicketDrawer({ ticket: t, snap, names, initiativeTitle, onOpenIn
         {err && <div className="banner stopped small">{err}</div>}
 
         <WorkThread refId={`ticket:${t.key}`} title={`${t.key} ${t.title}`} snap={snap} names={names} act={act}
-          context={{ ticket: { key: t.key, title: t.title, state: t.state, url: t.url, team: t.team, cycle: t.cycle?.name }, description: body.slice(0, 4000) || undefined }}
-          firstText={`Trabajá el ticket ${t.key}: revisalo y proponé cómo resolverlo (qué cambiar, en qué pantallas y el texto concreto si aplica).`} />
+          context={{ ticket: { key: t.key, title: t.title, state, url: t.url, team: t.team, cycle: t.cycle?.name }, description: body.slice(0, 4000) || undefined }}
+          {...(inProgress
+            ? { startLabel: 'Revisar qué falta', firstText: `El ticket ${t.key} ya está ${state}: revisá lo que ya está hecho (PRs, commits, Figma, comentarios) y decime qué falta, sin rehacer ni pisar nada.` }
+            : { firstText: `Trabajá el ticket ${t.key}: revisalo y proponé cómo resolverlo (qué cambiar, en qué pantallas y el texto concreto si aplica).` })} />
       </aside>
     </div>
   );

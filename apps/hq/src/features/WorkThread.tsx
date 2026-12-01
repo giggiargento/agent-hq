@@ -21,8 +21,8 @@ export function suggestAgent(title: string, agents: Snapshot['agents']) {
 
 const RUNNING = new Set(['queued', 'running']);
 
-export function WorkThread({ refId, title, context, snap, names, act, firstText }: {
-  refId: string; title: string; context?: any; snap: Snapshot; names: Record<string, string>; act: Act; firstText: string;
+export function WorkThread({ refId, title, context, snap, names, act, firstText, startLabel = 'Poner a trabajar' }: {
+  refId: string; title: string; context?: any; snap: Snapshot; names: Record<string, string>; act: Act; firstText: string; startLabel?: string;
 }) {
   const [th, setTh] = useState<Thread | null>(null);
   const [agentId, setAgentId] = useState(() => suggestAgent(title, snap.agents));
@@ -83,7 +83,7 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText 
             <span className="small mute grow">{has ? 'Respondele o pedile cambios' : 'Asignale el trabajo'}</span>
           </div>
           <textarea className="input" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={has ? 'Ej.: el texto está bien, pero sacá la parte de… / probá otra opción con…' : ''} aria-label="Mensaje al agente" style={{ marginTop: 6, resize: 'vertical', width: '100%' }} />
-          <button className="btn primary sm" style={{ marginTop: 6 }} disabled={!text.trim() || !agentId || busy} onClick={send}>{busy ? 'Esperando respuesta…' : has ? 'Enviar' : 'Poner a trabajar'}</button>
+          <button className="btn primary sm" style={{ marginTop: 6 }} disabled={!text.trim() || !agentId || busy} onClick={send}>{busy ? 'Esperando respuesta…' : has ? 'Enviar' : startLabel}</button>
           {err && <div className="small" style={{ color: 'var(--coral)', marginTop: 4 }}>{err}</div>}
         </>
       )}

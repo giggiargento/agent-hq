@@ -9,7 +9,7 @@ import { Knowledge } from './knowledge.mjs';
 import { resolveMode, setManualMode, clearManualMode, normalizeSchedule } from './modes.mjs';
 import { seedSandbox } from './seed.mjs';
 import { listTickets } from './tickets.mjs';
-import { syncLinearTickets, loadTicketDetail } from './linear-sync.mjs';
+import { syncLinearTickets, loadTicketDetail, setTicketState, TICKET_STATES } from './linear-sync.mjs';
 import { translatePlain, untranslated } from './plain.mjs';
 import { openLink } from './open-link.mjs';
 import { WORK_INTENT, sendWork, workThread, workIndex, reviewWork } from './work.mjs';
@@ -298,6 +298,10 @@ export function startServer(cores, { port, onShutdown } = {}) {
         const g = workGate('real'); if (g) return json(res, 409, { error: g });
         try { const t = sendWork(real, body); background('real', 'work:' + t.agentId, () => real.runQueue({ manual: true, agentId: t.agentId, maxRuns: 1 })); return json(res, 200, { task: t }); }
         catch (e) { return json(res, 400, { error: e.message }); }
+      }
+      if ((m = p.match(/^\/api\/tickets\/([A-Za-z][A-Za-z0-9]*-\d+)\/state$/))) { // Giggi changes the state in Linear (her own action from the app)
+        if (mode().mode === 'rest') return json(res, 409, { error: 'Rest Mode: no se inician ejecuciones.' });
+        try { return json(res, 200, await setTicketState(real, knowledgeOf(real), m[1].toUpperCase(), body.state)); } catch (e) { return json(res, 400, { error: e.message }); }
       }
       if (p === '/api/work/review') { try { return json(res, 200, reviewWork(real, body.ref, body)); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (p === '/api/open') { try { return json(res, 200, openLink(body.url)); } catch (e) { return json(res, 400, { error: e.message }); } }

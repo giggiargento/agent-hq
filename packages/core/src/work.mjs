@@ -67,6 +67,9 @@ export function workPrompt(task) {
     i.title ? `Tema: ${i.title}` : '',
     i.context ? `Contexto (JSON):\n\`\`\`json\n${JSON.stringify(i.context, null, 2).slice(0, 8000)}\n\`\`\`` : '',
     i.history?.length ? `Conversación previa en este hilo (de la más vieja a la más nueva):\n${i.history.map((h, n) => `${n + 1}. Giggi: ${h.text}\n   ${h.agent}: ${h.reply}`).join('\n').slice(0, 10000)}` : '',
+    /^(in progress|in review|release)$/i.test(i.context?.ticket?.state || '')
+      ? `IMPORTANTE: el ticket ya está "${i.context.ticket.state}": hay trabajo hecho. NO lo rehagas ni sobreescribas nada. Revisá lo que existe (PRs, commits, ramas, Figma, comentarios del ticket) y decí qué está hecho, qué falta y qué riesgos ves; proponé solo lo que falta.`
+      : '',
     `Pedido actual de Giggi:\n${i.instruction}`,
     '',
     'Hacé el trabajo dentro de tus permisos (leé tickets, Figma, repos, conocimiento). Si hace falta cambiar algo en un sistema externo',

@@ -90,3 +90,37 @@ export async function loadTicketDetail(core, knowledge, key) {
   knowledge.record({ type: 'ticket', id, data: { key, title: knowledge.get('ticket', id).data.title, detailAt }, body, provenance: { ...PROV, agent: 'sync:linear-detail' } });
   return { key, detailAt, comments: comments.length };
 }
+
+// ---- Giggi changes a ticket's state from the app: one isolated Haiku run that may only call save_issue (guard-enforced).
+import { join } from 'node:path';
+import { findClaude } from '../../runtime-claude-code/src/find-claude.mjs';
+import { runClaude, toRunRecord } from '../../runtime-claude-code/src/run.mjs';
+import { writeRunSettings } from '../../runtime-claude-code/src/settings.mjs';
+
+export const TICKET_STATES = ['Backlog', 'Todo', 'In Progress', 'In Review', 'Release', 'Done', 'Canceled'];
+const SAVE_ISSUE = 'mcp__claude_ai_Linear__save_issue';
+
+export async function setTicketState(core, knowledge, key, state) {
+  if (!/^[A-Z][A-Z0-9]+-\d+$/.test(key)) throw new Error('clave de ticket inválida');
+  if (!TICKET_STATES.includes(state)) throw new Error('estado inválido');
+  if (core.isStopped()) throw new Error('kill switch activo');
+  const id = `tk-${key.toLowerCase()}`;
+  const tk = knowledge.get('ticket', id);
+  if (!tk) throw new Error(`ticket ${key} no encontrado`);
+  const ws = core.ws;
+  const settingsPath = writeRunSettings({ outDir: join(ws.runtime.dataDir, 'runs'), name: `ticket-state-${key}`, deny: [] });
+  const runId = core.store.startRun({ taskId: null, agentId: 'giggi:ticket-state', kind: 'applier', model: 'haiku' });
+  const r = await runClaude({
+    bin: findClaude(ws.runtime.claudeBin).path, claudeConfigDir: ws.runtime.claudeConfigDir, cwd: ws.root, model: 'haiku', maxTurns: 4, settingsPath,
+    allowedTools: [SAVE_ISSUE, 'ToolSearch'], permissionMode: 'dontAsk', timeoutMs: 120_000,
+    extraEnv: { AGENTCORE_WORKSPACE: ws.root, AGENTCORE_DATA_DIR: ws.runtime.dataDir, AGENTCORE_AGENT_ID: 'giggi:ticket-state', AGENTCORE_APPLY_TOOL: SAVE_ISSUE },
+    prompt: `Ejecutá exactamente una llamada a ${SAVE_ISSUE} con {"id": "${key}", "state": "${state}"} y nada más. Después respondé solo "APPLIED" o "FAILED: <motivo>".`,
+  });
+  const rec = toRunRecord(r);
+  core.store.finishRun(runId, rec);
+  const ok = rec.exit === 'success' && /APPLIED/.test(r.result?.result || '');
+  if (!ok) throw new Error(`Linear no aplicó el cambio: ${String(r.result?.result || rec.error || rec.exit).slice(0, 200)}`);
+  knowledge.record({ type: 'ticket', id, data: { key, title: tk.data.title, state }, provenance: { agent: 'giggi:ticket-state', source: 'app' } });
+  core.store.emit('ticket.state_changed', { payload: { key, from: tk.data.state, to: state } });
+  return { key, state };
+}
