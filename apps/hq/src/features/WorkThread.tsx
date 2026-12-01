@@ -24,19 +24,20 @@ export function suggestAgent(title: string, agents: Snapshot['agents']) {
 
 const RUNNING = new Set(['queued', 'running']);
 
-export function WorkThread({ refId, title, context, snap, names, act, firstText, startLabel = 'Poner a trabajar' }: {
-  refId: string; title: string; context?: any; snap: Snapshot; names: Record<string, string>; act: Act; firstText: string; startLabel?: string;
+export function WorkThread({ refId, title, context, snap, names, act, firstText, startLabel = 'Poner a trabajar', defaultAgent }: {
+  refId: string; title: string; context?: any; snap: Snapshot; names: Record<string, string>; act: Act; firstText: string; startLabel?: string; defaultAgent?: string;
 }) {
   const [th, setTh] = useState<Thread | null>(null);
-  const [agentId, setAgentId] = useState(() => suggestAgent(title, snap.agents));
+  const suggested = () => (defaultAgent && snap.agents.find((a) => a.id === defaultAgent && a.enabled)?.id) || suggestAgent(title, snap.agents);
+  const [agentId, setAgentId] = useState(suggested);
   const [text, setText] = useState(firstText);
   const [err, setErr] = useState('');
   const timer = useRef<number | undefined>(undefined);
   const load = () => get<Thread>(`/api/work?ref=${encodeURIComponent(refId)}`, 'real').then((t) => { setTh(t); return t; }).catch(() => null);
-  useEffect(() => { setTh(null); setText(firstText); setAgentId(suggestAgent(title, snap.agents)); load().then((t) => { if (t?.turns.length) setText(''); }); }, [refId]);
+  useEffect(() => { setTh(null); setText(firstText); setAgentId(suggested()); load().then((t) => { if (t?.turns.length) setText(''); }); }, [refId]);
   const busy = !!th?.turns.some((t) => RUNNING.has(t.status));
   useEffect(() => { window.clearInterval(timer.current); if (busy) timer.current = window.setInterval(load, 5000); return () => window.clearInterval(timer.current); }, [busy]);
-  useEffect(() => { const last = th?.turns.at(-1); if (last && agentId === suggestAgent(title, snap.agents)) setAgentId(last.agentId); }, [th?.turns.length]);
+  useEffect(() => { const last = th?.turns.at(-1); if (last && agentId === suggested()) setAgentId(last.agentId); }, [th?.turns.length]);
 
   const working = snap.mode.mode === 'working';
   const send = async () => {
@@ -87,7 +88,7 @@ export function WorkThread({ refId, title, context, snap, names, act, firstText,
         <>
           <div className="row" style={{ marginTop: 4 }}>
             <select className="select" value={agentId} onChange={(e) => setAgentId(e.target.value)} aria-label="Agente">
-              {enabled.map((a) => <option key={a.id} value={a.id}>{names[a.id] || a.name}{a.id === suggestAgent(title, snap.agents) ? ' (sugerido)' : ''}</option>)}
+              {enabled.map((a) => <option key={a.id} value={a.id}>{names[a.id] || a.name}{a.id === suggested() ? ' (sugerido)' : ''}</option>)}
             </select>
             <span className="small mute grow">{has ? 'Respondele o pedile cambios' : 'Asignale el trabajo'}</span>
           </div>

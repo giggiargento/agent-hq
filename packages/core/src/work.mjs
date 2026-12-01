@@ -77,7 +77,7 @@ export function documentIndex(core) {
 
 /** New message from Giggi in a thread → one task for the agent, with the conversation so far. */
 export function sendWork(core, { ref, agentId, instruction, title, context }) {
-  if (!ref || !/^(ticket|decision):[\w-]+$/.test(ref)) throw new Error('ref inválida');
+  if (!ref || !/^(ticket|decision|initiative):[\w-]+$/.test(ref)) throw new Error('ref inválida');
   if (!String(instruction || '').trim()) throw new Error('falta la instrucción');
   const agent = core.agent(agentId);
   if (!agent) throw new Error(`agente desconocido: ${agentId}`);
@@ -138,6 +138,7 @@ export function workPrompt(task) {
     /^(in progress|in review|release)$/i.test(i.context?.ticket?.state || '')
       ? `IMPORTANTE: el ticket ya está "${i.context.ticket.state}": hay trabajo hecho. NO lo rehagas ni sobreescribas nada. Revisá lo que existe (PRs, commits, ramas, Figma, comentarios del ticket) y decí qué está hecho, qué falta y qué riesgos ves; proponé solo lo que falta.`
       : '',
+    /^initiative:/.test(i.ref || '') ? `Esto es una INICIATIVA del tablero (no un ticket): ${i.ref.slice(11)}. Ayudá a Giggi a pensarla y desarrollarla (rolearla): alcance, por qué conviene, riesgos, primeros pasos. Si hay que actualizarla, usá record_entity type "initiative" con id "${i.ref.slice(11)}" mandando todos sus campos (title, status y los que cambien).` : '',
     `Pedido actual${i.from ? ` de ${i.from}` : ' de Giggi'}:\n${i.instruction}`,
     i.worktree ? [
       '',

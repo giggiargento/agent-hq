@@ -13,6 +13,7 @@ import { PrsPanel, usePrs, isPrReply } from '../features/PrsPanel';
 import { usePlanUsage } from '../features/PlanUsage';
 import { DailyPanel } from '../features/DailyPanel';
 import { DocsPanel } from '../features/Docs';
+import { InitiativesPanel } from '../features/Initiatives';
 import { NotificationBell, type Notif } from '../features/Notifications';
 import { PlainToggle, usePlain, Untranslated } from '../features/plain';
 
@@ -198,24 +199,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
             {tab === 'daily' && <DailyPanel />}
             {tab === 'docs' && <DocsPanel names={names} />}
             {tab === 'prs' && <PrsPanel data={prs.data} reload={prs.reload} decisions={snap?.decisions || []} act={act} />}
-            {tab === 'initiatives' && (inits === null ? <Empty>Cargando…</Empty> : (
-              <>
-                <div className="small mute" style={{ marginBottom: 8 }}>Propuestas de los agentes. No son tickets de Linear; pueden vincularse a uno o varios.</div>
-                <div className="kanban">{STAGES.map((st) => {
-                  const list = shownInits.filter((i) => i.status === st);
-                  return (
-                    <div key={st} className="col"><div className="label">{st} · {list.length}</div>
-                      {list.map((i) => (
-                        <div key={i.id} className="card ini">
-                          <div className="small" style={{ fontWeight: 700 }}>{i.title}</div>
-                          <div className="small dim">{i.owner ? names[i.owner] || i.owner : 'sin dueño'}</div>
-                          <div className="row" style={{ gap: 4, marginTop: 4, flexWrap: 'wrap', display: 'flex' }}>{ticketsOf(i).map((k) => <span key={k} className="chip mono">{k}</span>)}</div>
-                        </div>))}
-                    </div>
-                  );
-                })}</div>
-              </>
-            ))}
+            {tab === 'initiatives' && <InitiativesPanel inits={inits} snap={snap} names={names} act={act} agent={agent} reload={load} />}
 
             {tab === 'inbox' && snap && sinTraducir > 0 && inst === 'real' && <div className="row small" style={{ margin: '0 0 6px' }}><span className="mute grow">{sinTraducir} decisión(es) sin versión en idioma Giggi.</span><button className="btn sm" data-tip="1 ejecución Haiku, solo lectura" onClick={translate}>Traducir a idioma Giggi</button></div>}
             {tab === 'inbox' && snap && <div className="embed"><InboxWindow snap={snap} onClose={() => setTab('tickets')} act={act} openAgent={openAgent} /></div>}

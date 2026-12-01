@@ -13,6 +13,7 @@ import { syncLinearTickets, loadTicketDetail, setTicketState, TICKET_STATES } fr
 import { translatePlain, untranslated } from './plain.mjs';
 import { openLink } from './open-link.mjs';
 import { WORK_INTENT, sendWork, workThread, workIndex, reviewWork, documentIndex } from './work.mjs';
+import { nextScout, createScoutTask, createInitiative, setInitiativeStatus } from './initiatives.mjs';
 import { notificationFor, pushNotification, listNotifications, markRead, windowsToast } from './notify.mjs';
 import { worktreeSpec, worktreeInfo, readPreview, mergeWorktree, removeWorktree } from './worktree.mjs';
 import { generateDailyReport, readReports, dailyDue, dayOf } from './daily-report.mjs';
@@ -156,6 +157,8 @@ export function startServer(cores, { port, onShutdown } = {}) {
       }
       const queuedWork = real.store.listTasks({ status: 'queued', limit: 50 }).find((t) => t.intent === WORK_INTENT); // work Giggi assigned but that hasn't run yet
       if (queuedWork) return background('real', 'work:' + queuedWork.agentId, () => real.runQueue({ manual: true, agentId: queuedWork.agentId, maxRuns: 1 }));
+      const scout = nextScout(real); // once per weekday one agent proposes new initiatives for the board
+      if (scout) { createScoutTask(real, scout); return background('real', 'initiatives', () => real.runQueue({ manual: true, agentId: scout, maxRuns: 1 })); }
       const pr = nextPrToPropose(real); // Frontend drafts replies to the CodeRabbit comments, one PR per tick
       if (pr) return background('real', 'rabbit-replies', async () => { const r = await proposeReplies(real, pr); real.log('[rabbit] ' + JSON.stringify(r)); });
       const u = untranslated(real);
@@ -192,7 +195,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
       // Prototype previews of an agent branch: /proto/<slug>/<page>.html (read-only, from the worktree folder).
       const pm = req.method === 'GET' && p.match(/^\/proto\/([a-z0-9-]+)\/([\w.-]+\.html)$/);
       if (pm) {
-        const spec = specsFor('ticket:' + pm[1]).find((x) => x.slug === pm[1]);
+        const spec = [...specsFor('ticket:' + pm[1]), ...specsFor('initiative:' + pm[1])].find((x) => x.slug === pm[1] && worktreeInfo(x)?.exists);
         const buf = spec && readPreview(spec, pm[2]);
         if (!buf) return json(res, 404, { error: 'no existe esa vista previa' });
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(buf);
@@ -337,6 +340,15 @@ export function startServer(cores, { port, onShutdown } = {}) {
         } catch (e) { return json(res, 400, { error: e.message }); }
       }
       if (p === '/api/work/review') { try { return json(res, 200, reviewWork(real, body.ref, body)); } catch (e) { return json(res, 400, { error: e.message }); } }
+      if (p === '/api/initiatives') { try { return json(res, 200, createInitiative(real, body)); } catch (e) { return json(res, 400, { error: e.message }); } }
+      if (p === '/api/initiatives/scout') {
+        const g = workGate('real'); if (g) return json(res, 409, { error: g });
+        const who = body.agentId || nextScout(real, { force: true });
+        if (!who) return json(res, 409, { error: 'no hay agentes activos para buscar iniciativas' });
+        createScoutTask(real, who);
+        return json(res, 202, { agentId: who, ...background('real', 'initiatives', () => real.runQueue({ manual: true, agentId: who, maxRuns: 1 })) });
+      }
+      { const m = p.match(/^\/api\/initiatives\/([\w-]+)\/status$/); if (m) { try { return json(res, 200, setInitiativeStatus(real, m[1], body.status)); } catch (e) { return json(res, 400, { error: e.message }); } } }
       if (p === '/api/notifications/permission') { appCanNotify = body.granted === true; return json(res, 200, { ok: true }); }
       if (p === '/api/notifications/read') return json(res, 200, markRead(real.store, body.id || null));
       if (p === '/api/docs/delete') {
