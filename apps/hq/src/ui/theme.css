@@ -454,3 +454,17 @@ a, .lnk { color: var(--c-sky-d); }
 .pomo-ring { --p: 0; width: 170px; height: 170px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: radial-gradient(closest-side, #fff6e6 79%, transparent 80% 100%), conic-gradient(#e8604f calc(var(--p) * 100%), rgba(90, 60, 40, .15) 0); }
 .pomo-time { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.pomo-strip { display: flex; gap: 3px; height: 14px; width: 100%; }
+.pomo-block { border: 2px solid; background: #fffdf7; overflow: hidden; min-width: 6px; }
+.pomo-block > div { height: 100%; transition: width .5s linear; }
+.pomo-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; width: 100%; }
+.pomo-step { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pomo-num { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.sound-row { gap: 8px; align-items: center; padding: 2px 0; }
+.sound-btn { width: 36px; justify-content: center; font-size: 16px; }
+.sound-name { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; width: 64px; text-align: left; opacity: .7; }
+.sound-row.on .sound-name { opacity: 1; font-weight: 700; }
+/* Sliders and checkboxes in the desk popups, in the app's colors (not the browser's blue) */
+.sound-row input[type=range], .pomo input[type=checkbox], .rem input[type=checkbox] { accent-color: var(--ember); }
+.sound-row input[type=range] { height: 18px; cursor: pointer; }

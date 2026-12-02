@@ -25,7 +25,7 @@ import { syncPrs, nextPrToPropose, proposeReplies } from './github-prs.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const LEGACY = resolve(here, '../../dashboard/index.html');
 const APP_DIST = resolve(here, '../../../apps/hq/dist');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.webp': 'image/webp' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.webp': 'image/webp', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' };
 const CONFIG_KEYS = [/^model\.(agent|intent)\.[\w.-]+$/, /^budget\.(workspace|agent\.[\w-]+)\.(runs|costUsd)$/, /^level\.[\w.*-]+$/, /^agent\.[\w-]+\.enabled$/, /^agent\.[\w-]+\.skill\.[\w:.-]+\.enabled$/, /^sensor\.[\w-]+\.enabled$/, /^runtime\.maxParallelRuns$/];
 const REPLAY_TYPES = new Set(['agent.state', 'task.created', 'task.updated', 'decision.created', 'decision.resolved', 'run.started', 'run.finished', 'event.emitted', 'entity.recorded']);
 

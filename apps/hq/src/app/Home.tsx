@@ -14,7 +14,8 @@ import { usePlanUsage } from '../features/PlanUsage';
 import { DailyPanel } from '../features/DailyPanel';
 import { DocsPanel } from '../features/Docs';
 import { InitiativesPanel } from '../features/Initiatives';
-import { NotesPopup, PomodoroPopup, SoundsPopup, PomodoroChip } from '../features/Desk';
+import { NotesPopup } from '../features/Desk';
+import { PomodoroPopup, SoundsPopup, PomodoroChip } from '../features/Pomodoro';
 import { NotificationBell, type Notif } from '../features/Notifications';
 import { PlainToggle, usePlain, Untranslated } from '../features/plain';
 
