@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSy
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { itemsFromLlm } from './sensors.mjs';
-import { prsTodo } from './github-prs.mjs';
+import { prsTodo, syncPrs } from './github-prs.mjs';
 
 const TZ = 'America/Argentina/Buenos_Aires';
 // Per-workspace config (workspace.yaml → dailyReport: { authorEmail, repos: [{ name, path, github? }] }). No personal defaults here.
@@ -111,6 +111,7 @@ export async function generateDailyReport(core, { today = dayOf() } = {}) {
   if (!cfg.repos.length) throw new Error('Configurá dailyReport.repos en workspace.yaml');
   if (!cfg.authorEmail) cfg.authorEmail = (await run('git', ['config', 'user.email'], cfg.repos[0].path).catch(() => '')).trim();
   const ayer = previousBusinessDay(today);
+  await syncPrs(core).catch(() => {}); // fresh PR state, so the daily and the PRs tab say the same thing
   const [git, gh] = await Promise.all([
     Promise.all(cfg.repos.map((r) => gitCommits(r, cfg.authorEmail, ayer, today))),
     githubPrs(cfg.repos, ayer),
