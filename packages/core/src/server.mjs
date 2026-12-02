@@ -13,6 +13,7 @@ import { syncLinearTickets, loadTicketDetail, setTicketState, TICKET_STATES } fr
 import { translatePlain, untranslated } from './plain.mjs';
 import { openLink } from './open-link.mjs';
 import { WORK_INTENT, sendWork, workThread, workIndex, reviewWork, documentIndex } from './work.mjs';
+import { slackConfig, setSlackChannel, sendDailyToSlack } from './slack.mjs';
 import { deskState, saveNote, deleteNote, addReminder, updateReminder, deleteReminder, setPomodoro, deskTick } from './desk.mjs';
 import { nextScout, createScoutTask, createInitiative, setInitiativeStatus } from './initiatives.mjs';
 import { notificationFor, pushNotification, listNotifications, markRead, windowsToast } from './notify.mjs';
@@ -220,7 +221,7 @@ export function startServer(cores, { port, onShutdown } = {}) {
       if (req.method === 'GET' && p === '/api/desk') return json(res, 200, deskState(real.store));
       if (req.method === 'GET' && p === '/api/notifications') { const all = listNotifications(real.store); return json(res, 200, { items: all, unread: all.filter((n) => !n.read).length }); }
       if (req.method === 'GET' && p === '/api/docs') return json(res, 200, { docs: documentIndex(real) });
-      if (req.method === 'GET' && p === '/api/daily') return json(res, 200, { entries: readReports(real.ws.root), generating: busy.real === 'daily-report', last: real.store.getFlag('daily.last') || null });
+      if (req.method === 'GET' && p === '/api/daily') return json(res, 200, { entries: readReports(real.ws.root), generating: busy.real === 'daily-report', last: real.store.getFlag('daily.last') || null, slack: slackConfig(real.store) });
       if (req.method === 'GET' && p === '/api/prs') return json(res, 200, { ...(real.store.getFlag('github.prs') || { prs: [], pending: 0, at: null }), error: real.store.getFlag('github.prsError') || null, proposed: real.store.getFlag('github.proposed') || {}, syncing: prsBusy || busy.real === 'rabbit-replies' });
       if (req.method === 'GET' && p === '/api/plain') return json(res, 200, real.store.getFlag('plain.items') || {});
       if (req.method === 'GET' && p === '/api/presentation') return json(res, 200, real.ws.presentation || {});
@@ -368,6 +369,8 @@ export function startServer(cores, { port, onShutdown } = {}) {
           return json(res, 200, r ?? { ok: true });
         } catch (e) { return json(res, 400, { error: e.message }); }
       }
+      if (p === '/api/daily/slack-channel') { try { return json(res, 200, setSlackChannel(real.store, body.channel)); } catch (e) { return json(res, 400, { error: e.message }); } }
+      if (p === '/api/daily/slack') { try { return json(res, 200, await sendDailyToSlack(real, { date: String(body.date || '') })); } catch (e) { return json(res, 400, { error: e.message }); } }
       if (p === '/api/notifications/permission') { appCanNotify = body.granted === true; return json(res, 200, { ok: true }); }
       if (p === '/api/notifications/read') return json(res, 200, markRead(real.store, body.id || null));
       if (p === '/api/docs/delete') {
