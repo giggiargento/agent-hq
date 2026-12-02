@@ -6,6 +6,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSy
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { itemsFromLlm } from './sensors.mjs';
+import { prsTodo } from './github-prs.mjs';
 
 const TZ = 'America/Argentina/Buenos_Aires';
 // Per-workspace config (workspace.yaml → dailyReport: { authorEmail, repos: [{ name, path, github? }] }). No personal defaults here.
@@ -129,6 +130,7 @@ export async function generateDailyReport(core, { today = dayOf() } = {}) {
       'Fuentes ya leídas (JSON): commits de Giggi de ayer y PRs de GitHub.',
       `GIT: ${JSON.stringify(git)}`,
       `GITHUB: ${JSON.stringify(gh)}`,
+      `LO QUE LOS PRS ABIERTOS LE PIDEN HOY A GIGGI (fuente de verdad, la misma que la pestaña PRs; si un PR no aparece acá, no tiene nada pendiente): ${JSON.stringify(prsTodo(core))}`,
       `APROBADO POR GIGGI DESDE AGENT HQ ESE DÍA (ya aplicado): ${JSON.stringify(approved)}`,
       `SESIONES DE CLAUDE DE GIGGI ESE DÍA (sus pedidos por proyecto y artifacts creados; sirven para detectar trabajo sin commit, como presentaciones, revisiones o decks): ${JSON.stringify(claudeSessions(from, to))}`,
       'En "ayer" una línea por cambio concreto (no una sola línea por commit): si el cuerpo de un commit lista varios cambios, desglosalos agrupando por pantalla o tema (máximo ~12 líneas en total), con el ticket si aparece. Sumá presentaciones/artifacts y revisiones que surjan de las sesiones.',
@@ -143,7 +145,7 @@ export async function generateDailyReport(core, { today = dayOf() } = {}) {
       'Devolvé UN solo item: id = "daily", summary = "daily", data = { "ayer": [..], "hoy": [..], "bloqueos": [..], "unavailable": [..] } con strings cortos:',
       '- ayer: una línea por tarea (juntá varios commits de la misma tarea), con ticket o PR, ej. "InfoButton sin hover gris: PR #110 contra staging (DEV-5066)".',
       '- reuniones: en "hoy", primero las reuniones de HOY de su calendario que importan (con hora 24 h y título corto, ej. "11:00 Revisión de Risk Score con Cele"; nombrá solo a quienes no rechazaron); la daily del equipo y recurrentes sin agenda no van. En "ayer", las reuniones de ayer donde se decidió o se pidió algo (con el resultado en pocas palabras, si Granola lo tiene).',
-      '- hoy: máximo 8 líneas (reuniones incluidas). Juntá en UNA línea los PRs con comentarios de CodeRabbit por responder (ej. "Responder comentarios de CodeRabbit: PR #105, #108, #109"). Una línea por PR con cambios pedidos por una persona (decí quién), issues en curso (agrupadas) y pedidos de reuniones con fecha cercana. Sin contar threads ni detalles técnicos.',
+      '- hoy: máximo 8 líneas (reuniones incluidas). Usá SOLO "LO QUE LOS PRS ABIERTOS LE PIDEN": en UNA línea los PRs con responderCodeRabbit > 0 (ej. "Responder comentarios de CodeRabbit: PR #105, #108"); en UNA línea los PRs con cambiosPrometidosSinHacer > 0 (ej. "Aplicar los cambios que acordaste con CodeRabbit: PR #105, #108"); una línea por pedido de una persona (responderPersonas o pedidosDeRevisores, decí quién y qué pide en pocas palabras); si no hay nada de PRs, no pongas líneas de PRs. Después, issues en curso (agrupadas) y pedidos de reuniones con fecha cercana. Sin contar threads ni detalles técnicos.',
       `- bloqueos: SOLO si Giggi depende de otra persona: PR abierto esperando review humana hace más de 2 días al ${today} sin ninguna review humana (decí de quién se espera si se sabe), issue en estado bloqueado, o dependencia explícita de alguien. Cambios pedidos o comentarios de CodeRabbit NO son bloqueos (son trabajo de Giggi). Si no hay, [].`,
       'Español neutro, bullets cortos, sin primera persona hacia el lector, sin preguntas, sin ofrecimientos.',
     ].join('\n'),

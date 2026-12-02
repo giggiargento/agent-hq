@@ -167,7 +167,7 @@ export function Home({ snap, error, events, presentation, act, forced, setForced
         <main className="board">
           <div className="tabs" role="tablist">
             {([['tickets', 'Tickets'], ['initiatives', 'Iniciativas'], ['inbox', 'Bandeja'], ['prs', 'PRs'], ['docs', 'Documentos'], ['daily', 'Daily']] as const).map(([id, l]) => (
-              <button key={id} role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>{l}{id === 'inbox' && open > 0 && <span className="badge" style={{ marginLeft: 6 }}>{open}</span>}{id === 'prs' && (prs.data?.pending || 0) > 0 && <span className="badge" style={{ marginLeft: 6 }} data-tip="Comentarios de CodeRabbit sin responder">{prs.data!.pending}</span>}</button>
+              <button key={id} role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>{l}{id === 'inbox' && open > 0 && <span className="badge" style={{ marginLeft: 6 }}>{open}</span>}{id === 'prs' && ((prs.data?.pending || 0) + (prs.data?.fix || 0)) > 0 && <span className="badge" style={{ marginLeft: 6 }} data-tip="Para responder y cambios por hacer en tus PRs">{(prs.data?.pending || 0) + (prs.data?.fix || 0)}</span>}</button>
             ))}
             {agent && <span className="chip" style={{ alignSelf: 'center', marginLeft: 8 }}>Agente: {names[agent]} <button className="x" onClick={() => setAgent(null)} aria-label="Quitar filtro">×</button></span>}
           </div>
