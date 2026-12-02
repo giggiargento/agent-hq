@@ -1,6 +1,6 @@
 // Send a daily report to Slack when Giggi presses "Enviar a Slack" (her explicit action, never automatic).
 // Isolated Haiku run that may call exactly one tool: the claude.ai Slack connector's send_message. Formats the report
-// in Slack mrkdwn (*Ayer* / *Hoy* / *Bloqueos* with bullets) so it looks like it does in the app.
+// as standard markdown (the Slack connector converts it): **Ayer** / **Hoy** / **Bloqueos** with bullets, like in the app.
 import { join } from 'node:path';
 import { findClaude } from '../../runtime-claude-code/src/find-claude.mjs';
 import { runClaude, toRunRecord } from '../../runtime-claude-code/src/run.mjs';
@@ -21,16 +21,16 @@ export function setSlackChannel(store, channel) {
 
 const DAY_FMT = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 
-/** App markdown (**Ayer** + "- item") → Slack mrkdwn. */
+/** App markdown → the message for the Slack connector (standard markdown: **bold**, - lists). */
 export function toSlack(date, text) {
   const lines = String(text).split('\n').filter((l) => !/^Fuente no disponible/.test(l.trim()));
-  const out = [`*Daily · ${DAY_FMT(date)}*`];
+  const out = [`**Daily · ${DAY_FMT(date)}**`];
   for (const raw of lines) {
     const l = raw.trim();
     const h = l.match(/^\*\*(.+?)\*\*:?$/);
-    if (h) { out.push('', `*${h[1]}*`); continue; }
+    if (h) { out.push('', `**${h[1]}**`); continue; }
     if (!l) continue;
-    out.push(l.replace(/^[-*]\s+/, '• ').replace(/\*\*(.+?)\*\*/g, '*$1*'));
+    out.push(l.replace(/^[-*•]\s+/, '- '));
   }
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
