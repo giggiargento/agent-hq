@@ -121,8 +121,9 @@ export async function generateDailyReport(core, { today = dayOf() } = {}) {
     .filter((d) => d.resolvedAt >= from && d.resolvedAt < to && d.applyStatus === 'applied')
     .map((d) => ({ action: d.actionClass, title: d.title, ...(d.proposedAction?.args?.pr ? { pr: d.proposedAction.args.pr } : {}) }));
   const items = await itemsFromLlm(core.ws, core.store, {
-    id: 'daily-report', model: 'haiku', maxTurns: 14,
-    tools: ['mcp__claude_ai_Linear__list_issues', 'mcp__claude_ai_Linear__list_comments', 'mcp__claude_ai_Granola__search_meetings', 'mcp__claude_ai_Granola__get_meetings'],
+    id: 'daily-report', model: 'haiku', maxTurns: 18,
+    tools: ['mcp__claude_ai_Linear__list_issues', 'mcp__claude_ai_Linear__list_comments', 'mcp__claude_ai_Granola__search_meetings', 'mcp__claude_ai_Granola__get_meetings',
+      'mcp__claude_ai_Google_Calendar__list_events', 'mcp__claude_ai_Google_Calendar__list_calendars'],
     prompt: [
       `Armá el daily report de Gisela (Giggi), Product Designer en Whalemate. Hoy es ${today}; "Ayer" = ${ayer} (día hábil anterior).`,
       'Fuentes ya leídas (JSON): commits de Giggi de ayer y PRs de GitHub.',
@@ -134,11 +135,15 @@ export async function generateDailyReport(core, { today = dayOf() } = {}) {
       'Incluí en "ayer" TODOS los repos con commits (también Agent HQ y product-os: son la app de agentes que Giggi está construyendo para su trabajo; resumí sus commits en 1 o 2 líneas por tema, en palabras de producto), los tickets creados en Linear y las respuestas a CodeRabbit publicadas (agrupadas por PR).',
       `Además, solo lectura: (1) Linear: mcp__claude_ai_Linear__list_issues con assignee "me" y updatedAt desde ${ayer} para ver issues que cambiaron de estado o tuvieron comentarios de Giggi ayer (usá list_comments solo si hace falta, máximo 5 issues);`,
       'y list_issues con assignee "me" para las que hoy están "In Progress" o "Todo" con prioridad 1 o 2.',
-      `(2) Granola: mcp__claude_ai_Granola__search_meetings de ${ayer} a ${today} y get_meetings de las relevantes, para decisiones, pedidos y próximos pasos que involucren a Giggi.`,
+      `(2) Google Calendar (la fuente de verdad de SUS reuniones): mcp__claude_ai_Google_Calendar__list_events en el calendario principal de Giggi, de ${ayer} 00:00 a ${today} 23:59 (hora de Buenos Aires, -03:00).`,
+      '    Contá solo eventos donde Giggi participa y no rechazó (responseStatus distinto de "declined"); ignorá eventos de todo el día, bloqueos personales (almuerzo, focus, OOO) y cancelados.',
+      `(3) Granola: mcp__claude_ai_Granola__search_meetings con attended_only=true de ${ayer} a ${today} y get_meetings SOLO de reuniones que estén en su calendario, para decisiones, pedidos y próximos pasos que involucren a Giggi.`,
+      '    Nunca uses reuniones que no estén en el calendario de Giggi (notas de otras personas o de otros equipos no cuentan).',
       'Si una fuente falla o no responde, agregala a "unavailable" y seguí con las demás. No inventes nada.',
       'Devolvé UN solo item: id = "daily", summary = "daily", data = { "ayer": [..], "hoy": [..], "bloqueos": [..], "unavailable": [..] } con strings cortos:',
       '- ayer: una línea por tarea (juntá varios commits de la misma tarea), con ticket o PR, ej. "InfoButton sin hover gris: PR #110 contra staging (DEV-5066)".',
-      '- hoy: máximo 6 líneas. Juntá en UNA línea los PRs con comentarios de CodeRabbit por responder (ej. "Responder comentarios de CodeRabbit: PR #105, #108, #109"). Una línea por PR con cambios pedidos por una persona (decí quién), issues en curso (agrupadas) y pedidos de reuniones con fecha cercana. Sin contar threads ni detalles técnicos. No incluyas reuniones de rutina (daily) sin pedidos concretos.',
+      '- reuniones: en "hoy", primero las reuniones de HOY de su calendario que importan (con hora 24 h y título corto, ej. "11:00 Revisión de Risk Score con Cele"); la daily del equipo y recurrentes sin agenda no van. En "ayer", las reuniones de ayer donde se decidió o se pidió algo (con el resultado en pocas palabras, si Granola lo tiene).',
+      '- hoy: máximo 8 líneas (reuniones incluidas). Juntá en UNA línea los PRs con comentarios de CodeRabbit por responder (ej. "Responder comentarios de CodeRabbit: PR #105, #108, #109"). Una línea por PR con cambios pedidos por una persona (decí quién), issues en curso (agrupadas) y pedidos de reuniones con fecha cercana. Sin contar threads ni detalles técnicos.',
       `- bloqueos: SOLO si Giggi depende de otra persona: PR abierto esperando review humana hace más de 2 días al ${today} sin ninguna review humana (decí de quién se espera si se sabe), issue en estado bloqueado, o dependencia explícita de alguien. Cambios pedidos o comentarios de CodeRabbit NO son bloqueos (son trabajo de Giggi). Si no hay, [].`,
       'Español neutro, bullets cortos, sin primera persona hacia el lector, sin preguntas, sin ofrecimientos.',
     ].join('\n'),
